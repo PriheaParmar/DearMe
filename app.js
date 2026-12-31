@@ -1368,7 +1368,11 @@
     if (minute !== lastHomeMinute) { lastHomeMinute = minute; littleHome?.render(); }
     const previous = renderedDay;
     renderedDay = today;
-    $(".topbar-day").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    if (previous !== today) {
+      $("#topbarDate").dateTime = today;
+      $("#topbarWeekday").textContent = now.toLocaleDateString("en-GB", { weekday: "long" });
+      $("#topbarMonth").textContent = now.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+    }
     const hour = now.getHours();
     const hero = $("#heroTitle");
     if (hero.firstChild?.nodeType === Node.TEXT_NODE) hero.firstChild.textContent = (hour < 12 ? "Good morning, " : hour < 18 ? "Good afternoon, " : "Good evening, ");

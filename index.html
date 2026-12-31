@@ -197,10 +197,10 @@
 
     <div class="main-wrap" id="top">
       <header class="topbar">
-        <div class="topbar-date">
-          <span class="live-dot" aria-hidden="true"></span>
-          <span class="topbar-day"></span>
-        </div>
+        <time class="topbar-date" id="topbarDate">
+          <span class="topbar-date-icon" aria-hidden="true"><svg class="ico"><use href="#i-calendar"></use></svg></span>
+          <span class="topbar-day"><span class="topbar-weekday" id="topbarWeekday"></span> <span class="topbar-month" id="topbarMonth"></span></span>
+        </time>
 
         <div class="topbar-actions">
           <button class="search-btn" type="button" data-action="search" aria-label="Find a page or quick action">
