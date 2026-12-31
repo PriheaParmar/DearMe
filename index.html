@@ -627,11 +627,11 @@
             <article class="well-card well-sleep" data-well="sleep" data-size="normal" data-sky="night" aria-labelledby="sleepTitle">
               <header class="well-card-head">
                 <div class="well-title">
-                  <span class="well-icon well-icon-sleep"><svg class="ico" aria-hidden="true"><use href="#i-care-sleep"></use></svg></span>
                   <div><h3 id="sleepTitle">Last night</h3></div>
                 </div>
                 <div class="well-head-tools">
                   <span class="well-pct" id="sleepPct">0%</span>
+                  <button class="sleep-open" type="button" id="sleepOpen" data-sleep-open aria-label="Open sleep page" title="Open sleep page"><svg class="ico" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
                   <button class="well-grip" type="button" data-care-drag aria-label="Drag Sleep to rearrange" title="Drag to rearrange"><svg class="ico"><use href="#i-grip"></use></svg></button>
                 </div>
               </header>
@@ -652,6 +652,7 @@
                       <text x="50" y="76">12</text><text x="25" y="50">18</text>
                     </g>
                     <circle class="dial-track" cx="50" cy="50" r="42"/>
+                    <circle class="dial-arc-shadow" cx="50" cy="50" r="42"/>
                     <circle class="dial-arc" id="sleepArc" cx="50" cy="50" r="42" transform="rotate(-90 50 50)"/>
                     <g class="dial-hand dial-hand-bed" id="sleepBedHandle" data-sleep-handle="bed" role="slider" tabindex="0" aria-label="Bedtime" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="1380" aria-valuetext="11:00 pm">
                       <line x1="50" y1="50" x2="50" y2="17"/>
@@ -667,43 +668,36 @@
                   </svg>
                 </div>
                 <div class="sleep-side">
-                  <p class="sleep-readout"><strong id="sleepValue">0h 00m</strong><small id="sleepGoalSmall">of 8 h</small></p>
-                  <p class="sleep-hint" id="sleepHint"></p>
+                  <p class="sleep-readout"><strong id="sleepValue">8h 00m</strong><small id="sleepGoalSmall">of 8 h</small></p>
+                  <p class="sleep-deficit" id="sleepDeficit">On target</p>
                   <div class="sleep-inputs">
-                    <label class="sleep-field"><span>Bed</span><input type="time" id="sleepBedInput" value="23:00" step="300" aria-label="Bedtime" /></label>
-                    <label class="sleep-field"><span>Wake</span><input type="time" id="sleepWakeInput" value="07:00" step="300" aria-label="Wake-up time" /></label>
+                    <label class="sleep-time"><span>Bed</span><input type="time" id="sleepBedInput" value="23:00" step="300" aria-label="Bedtime" /></label>
+                    <label class="sleep-time"><span>Wake</span><input type="time" id="sleepWakeInput" value="07:00" step="300" aria-label="Wake-up time" /></label>
+                  </div>
+                  <p class="sleep-hint" id="sleepHint">11:00 pm → 7:00 am</p>
+                  <div class="sleep-tools">
+                    <span class="sleep-saved" id="sleepSaved" role="status" aria-live="polite">Autosaves</span>
+                    <button class="sleep-nap-btn" type="button" id="napToggle" aria-expanded="false" aria-controls="napPopover"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg><span>Nap</span></button>
                   </div>
                 </div>
               </div>
-              <div class="sleep-more">
-                <details class="sleep-options">
-                  <summary>Sleep details</summary>
-                  <div class="sleep-options-fields">
-                    <div class="sleep-meta-row">
-                      <label class="sleep-field sleep-field-sm"><span>Date</span><input type="date" id="sleepDate" aria-label="Sleep date" /></label>
-                      <label class="sleep-field sleep-field-sm"><span>Awake (min)</span><input type="number" id="sleepAwake" min="0" max="240" step="5" value="0" inputmode="numeric" aria-label="Awake minutes during the night" /></label>
-                      <div class="sleep-quality" role="group" aria-label="Sleep quality">
-                        <span class="sleep-q-label">Quality</span>
-                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="1" aria-pressed="false" title="Restless">1</button>
-                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="2" aria-pressed="false" title="Light">2</button>
-                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="3" aria-pressed="false" title="Okay">3</button>
-                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="4" aria-pressed="false" title="Good">4</button>
-                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="5" aria-pressed="false" title="Deep">5</button>
-                      </div>
-                    </div>
-                    <label class="sleep-notes-field"><span class="sr-only">Sleep notes</span><input type="text" id="sleepNotes" maxlength="140" placeholder="A note about last night (optional)" autocomplete="off" /></label>
-                  </div>
-                </details>
-                <div class="sleep-actions">
-                  <button class="btn btn-primary btn-small" type="button" id="sleepSave"><svg class="ico"><use href="#i-check"></use></svg><span>Save last night</span></button>
-                  <button class="link-btn well-reset" id="sleepReset" type="button" data-well-reset="sleep" hidden>Clear</button>
+              <footer class="well-foot sleep-foot"><span id="sleepFoot">No sleep logged yet.</span><span class="sleep-foot-note" id="sleepNapSummary" hidden></span></footer>
+              <div class="nap-pop" id="napPopover" role="dialog" aria-label="Add a nap" hidden>
+                <div class="nap-pop-head">
+                  <strong>Add a nap</strong>
+                  <button class="nap-pop-close" type="button" id="napClose" aria-label="Close nap form"><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg></button>
                 </div>
+                <form class="nap-form" id="napForm" novalidate>
+                  <div class="nap-times">
+                    <label class="sleep-time"><span>From</span><input type="time" id="napStart" value="13:00" step="300" aria-label="Nap start time" /></label>
+                    <label class="sleep-time"><span>To</span><input type="time" id="napEnd" value="13:30" step="300" aria-label="Nap end time" /></label>
+                  </div>
+                  <p class="nap-meta" id="napMeta">30 min</p>
+                  <p class="nap-error" id="napError" role="alert" hidden></p>
+                  <button class="btn btn-primary btn-small nap-add" type="submit" id="napAdd"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg><span>Add nap</span></button>
+                </form>
+                <div class="nap-today" id="napToday" aria-live="polite"></div>
               </div>
-              <footer class="well-foot"><span id="sleepFoot">No sleep logged yet.</span></footer>
-              <details class="well-log">
-                <summary><span>Sleep history</span><span class="well-log-count" id="sleepLogCount">0 nights</span></summary>
-                <ul class="well-log-list" id="sleepLog"></ul>
-              </details>
             </article>
 
             <!-- Mood -->
@@ -1273,6 +1267,74 @@
             <section class="movement-panel movement-history-panel"><h2>Activity history</h2><div id="movementHistory"></div></section>
           </div>
         </section>
+        <section id="sleepPage" data-page="sleep" aria-labelledby="sleepPageTitle">
+          <div class="sleep-page">
+            <header class="sleep-page-head">
+              <button type="button" class="btn btn-secondary btn-small" id="sleepPageBack" data-sleep-back>← Everyday care</button>
+              <div class="sleep-page-title">
+                <p class="eyebrow" id="sleepPageEyebrow">Poppy’s rest</p>
+                <h1 id="sleepPageTitle">Sleep</h1>
+                <p id="sleepPageGreeting"></p>
+              </div>
+              <div class="sleep-page-goal"><span>Nightly goal</span><strong id="sleepPageGoal">8 h</strong></div>
+            </header>
+            <div class="sleep-page-stats" id="sleepPageStats" aria-label="Sleep summary"></div>
+            <div class="sleep-page-grid">
+              <article class="sleep-panel sleep-panel-editor" aria-labelledby="sleepEditorTitle">
+                <div class="sleep-panel-head"><h2 id="sleepEditorTitle">Night details</h2><span class="sleep-saved" id="sleepEditorStatus" role="status" aria-live="polite">Autosaves</span></div>
+                <form id="sleepEditorForm" novalidate>
+                  <div class="sleep-editor-row">
+                    <label class="sleep-time"><span>Date</span><input type="date" id="sleepPageDate" aria-label="Sleep date" /></label>
+                    <label class="sleep-time"><span>Bed</span><input type="time" id="sleepPageBed" step="300" aria-label="Bedtime" /></label>
+                    <label class="sleep-time"><span>Wake</span><input type="time" id="sleepPageWake" step="300" aria-label="Wake-up time" /></label>
+                    <label class="sleep-time"><span>Awake (min)</span><input type="number" id="sleepPageAwake" min="0" max="240" step="5" value="0" inputmode="numeric" aria-label="Awake minutes during the night" /></label>
+                  </div>
+                  <div class="sleep-editor-quality" role="group" aria-label="Sleep quality">
+                    <span class="sleep-q-label">Quality</span>
+                    <button class="chip-btn chip-mini" type="button" data-sleep-page-quality="1" aria-pressed="false" title="Restless">1</button>
+                    <button class="chip-btn chip-mini" type="button" data-sleep-page-quality="2" aria-pressed="false" title="Light">2</button>
+                    <button class="chip-btn chip-mini" type="button" data-sleep-page-quality="3" aria-pressed="false" title="Okay">3</button>
+                    <button class="chip-btn chip-mini" type="button" data-sleep-page-quality="4" aria-pressed="false" title="Good">4</button>
+                    <button class="chip-btn chip-mini" type="button" data-sleep-page-quality="5" aria-pressed="false" title="Deep">5</button>
+                  </div>
+                  <label class="sleep-notes-field"><span>Notes</span><input type="text" id="sleepPageNotes" maxlength="140" placeholder="A note about this night (optional)" autocomplete="off" /></label>
+                  <div class="sleep-editor-preview">
+                    <p class="sleep-readout sleep-readout-sm"><strong id="sleepEditorValue">8h 00m</strong><small id="sleepEditorGoal">of 8 h</small></p>
+                    <p class="sleep-editor-hint" id="sleepEditorHint"></p>
+                  </div>
+                </form>
+                <div class="sleep-editor-actions"><button class="link-btn sleep-danger" id="sleepPageDelete" type="button" hidden>Remove this night</button></div>
+              </article>
+              <article class="sleep-panel sleep-panel-chart" aria-labelledby="sleepChartTitle">
+                <div class="sleep-panel-head"><h2 id="sleepChartTitle">Last 7 nights</h2><span id="sleepChartCaption"></span></div>
+                <div id="sleepChart" class="sleep-chart" role="img" aria-label="Sleep duration over the last seven nights"></div>
+                <div id="sleepChartSummary" class="sleep-chart-summary"></div>
+              </article>
+              <article class="sleep-panel sleep-panel-nap" aria-labelledby="sleepNapTitle">
+                <div class="sleep-panel-head"><h2 id="sleepNapTitle">Naps</h2><span id="sleepNapTotal"></span></div>
+                <form id="sleepNapForm" class="sleep-nap-form" novalidate>
+                  <div class="sleep-editor-row sleep-editor-row-nap">
+                    <label class="sleep-time"><span>Date</span><input type="date" id="sleepNapDate" aria-label="Nap date" /></label>
+                    <label class="sleep-time"><span>From</span><input type="time" id="sleepNapStart" value="13:00" step="300" aria-label="Nap start time" /></label>
+                    <label class="sleep-time"><span>To</span><input type="time" id="sleepNapEnd" value="13:30" step="300" aria-label="Nap end time" /></label>
+                  </div>
+                  <div class="sleep-nap-actions"><span id="sleepNapDuration" class="sleep-nap-duration">30 min</span><button type="submit" class="btn btn-primary btn-small" id="sleepPageNapAdd"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg><span>Add nap</span></button></div>
+                  <p class="nap-error" id="sleepNapError" role="alert" hidden></p>
+                </form>
+                <ul id="sleepNapList" class="sleep-nap-list"></ul>
+              </article>
+              <article class="sleep-panel sleep-panel-history" aria-labelledby="sleepHistoryTitle">
+                <div class="sleep-panel-head"><h2 id="sleepHistoryTitle">Night history</h2><span id="sleepHistoryCount"></span></div>
+                <ul id="sleepHistory" class="sleep-history"></ul>
+              </article>
+              <article class="sleep-panel sleep-panel-quality" aria-labelledby="sleepQualityTitle">
+                <div class="sleep-panel-head"><h2 id="sleepQualityTitle">Quality &amp; balance</h2></div>
+                <div id="sleepQuality" class="sleep-quality-summary"></div>
+              </article>
+            </div>
+            <p class="sleep-page-foot"><span id="sleepPageFoot"></span><button class="link-btn well-reset" id="sleepReset" type="button" data-well-reset="sleep" hidden>Clear sleep history</button></p>
+          </div>
+        </section>
         <footer class="page-foot">
           <span class="page-foot-brand" aria-label="Dear Me">
             <span aria-hidden="true">Dear Me</span>
@@ -1631,6 +1693,7 @@
   <link rel="stylesheet" href="mood-studio.css" />
   <script src="mood-studio.js"></script>
   <link rel="stylesheet" href="body-progress.css">
+  <link rel="stylesheet" href="sleep.css">
   <script src="body-progress.js"></script>
   <script src="app.js"></script>
 </body>

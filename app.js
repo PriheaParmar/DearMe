@@ -14,7 +14,7 @@
 
   // Everyday care — gentle daily targets, logged separately for Poppy and Tany.
   const WELL_GOALS = { water: 2000, protein: 90, sleep: 480, move: 30, runKm: 3 }; // ml, g, minutes, minutes
-  const WELL_LIMITS = { water: 6000, protein: 400, sleep: 960, move: 600 };
+  const WELL_LIMITS = { water: 6000, protein: 400, sleep: 960, move: 600, nap: 240 };
   const WELL_GLASS = 250; // matches the glass button / Glass chip in index.html
   const WELL_MEAL = 30;   // matches the Meal chip / palette quick log
   const MOOD_LABELS = ["", "Rough", "A bit off", "Okay", "Good", "Happy"];
@@ -202,7 +202,7 @@
       energy: 0,
       basics: Object.assign({}, ids),
       nutrients: { fibre: 0, calcium: 0 },
-      logs: { water: [], protein: [], fibre: [], calcium: [], sleep: [], mood: [], energy: [], move: [], checkin: [], weight: [] },
+      logs: { water: [], protein: [], fibre: [], calcium: [], sleep: [], naps: [], mood: [], energy: [], move: [], checkin: [], weight: [] },
       sleepSheet: { bed: 1380, wake: 420, awake: 0, quality: 0, notes: "", date: planDateKey() },
       proteinMetric: "protein",
       checkedBasics: { date: planDateKey(), ids: {} },
@@ -797,6 +797,7 @@
     snap.notifications = state.notifications;
     rollDaily(snap);
     state = snap;
+    resetSleepDraft(true);
     editingId = null;
     closeRowMenu(false);
     persist();
@@ -808,6 +809,12 @@
     if (!PROFILES[view]) return;
     const options = opts || {};
     const changed = state.view !== view;
+    if (changed) {
+      // Flush a pending sleep edit for the profile being left before switching.
+      if (sleepDirty) commitSleepAutosave(); else { clearTimeout(sleepSaveTimer); sleepSaveTimer = null; }
+      if (sleepEditorDirty) commitEditorAutosave(); else { clearTimeout(sleepEditorTimer); sleepEditorTimer = null; }
+      resetSleepDraft(false);
+    }
     state.view = view;
     persist();
     updateBell();
@@ -1101,6 +1108,71 @@
       return true;
     });
   }
+  // Sleep helpers shared by the dashboard dial, the sleep page and save migration.
+  function dateDayNumber(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+    if (!m) return NaN;
+    return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+  }
+  function sleepAbsInterval(entry) {
+    const end = dateDayNumber(entry.date) * 1440 + entry.wake;
+    const span = sleepInterval(entry.bed, entry.wake);
+    return { start: end - span, end };
+  }
+  function napAbsInterval(entry) {
+    const day = dateDayNumber(entry.date);
+    return { start: day * 1440 + entry.start, end: day * 1440 + entry.end };
+  }
+  function normalizeSleepLogs(list) {
+    const byDate = new Map();
+    const seenIds = new Set();
+    (Array.isArray(list) ? list : []).forEach((raw) => {
+      if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || !raw.id || seenIds.has(raw.id)) return;
+      if (!validPlanDate(raw.date)) return;
+      const bed = Math.round(Number(raw.bed)), wake = Math.round(Number(raw.wake));
+      if (!Number.isFinite(bed) || !Number.isFinite(wake) || bed < 0 || bed > 1439 || wake < 0 || wake > 1439) return;
+      const span = sleepInterval(bed, wake);
+      if (span <= 0) return;
+      const awake = Math.min(span, Math.round(clampNum(raw.awake, 0, 240, 0)));
+      const actual = span - awake;
+      if (actual <= 0 || actual > WELL_LIMITS.sleep) return;
+      seenIds.add(raw.id);
+      byDate.set(raw.date, {
+        id: raw.id.slice(0, 60), kind: "sleep", date: raw.date, bed, wake, awake, actual,
+        quality: Math.round(clampNum(raw.quality, 0, 5, 0)),
+        notes: typeof raw.notes === "string" ? raw.notes.slice(0, 140) : "",
+        at: typeof raw.at === "string" && /^\d{2}:\d{2}$/.test(raw.at) ? raw.at : "12:00"
+      });
+    });
+    return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }
+  function normalizeNaps(list, sleepEntries) {
+    const seenIds = new Set();
+    const candidates = [];
+    (Array.isArray(list) ? list : []).forEach((raw) => {
+      if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || !raw.id || seenIds.has(raw.id)) return;
+      if (!validPlanDate(raw.date)) return;
+      const start = Math.round(Number(raw.start)), end = Math.round(Number(raw.end));
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > 1439 || end <= start) return;
+      if (end - start > WELL_LIMITS.nap) return;
+      seenIds.add(raw.id);
+      candidates.push({
+        id: raw.id.slice(0, 60), kind: "nap", date: raw.date, start, end, minutes: end - start,
+        at: typeof raw.at === "string" && /^\d{2}:\d{2}$/.test(raw.at) ? raw.at : "12:00"
+      });
+    });
+    candidates.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+    const nights = (Array.isArray(sleepEntries) ? sleepEntries : []).map(sleepAbsInterval);
+    const kept = [];
+    candidates.forEach((nap) => {
+      const interval = napAbsInterval(nap);
+      if (nights.some((n) => interval.start < n.end && interval.end > n.start)) return;
+      if (kept.some((k) => { const other = napAbsInterval(k); return interval.start < other.end && interval.end > other.start; })) return;
+      kept.push(nap);
+    });
+    return kept;
+  }
+
   // Migrate extra care data from an older save (used by sanitizeWellness at load).
   function sanitizeWellLogs(out, src) {
     if (!src || typeof src !== "object") return out;
@@ -1124,6 +1196,8 @@
       at: typeof e.at === "string" && /^\d{2}:\d{2}$/.test(e.at) ? e.at : "12:00",
       date: validPlanDate(e.date) ? e.date : LEGACY_DAY
     }));
+    out.logs.sleep = normalizeSleepLogs(out.logs.sleep);
+    out.logs.naps = normalizeNaps(out.logs.naps, out.logs.sleep);
     out.nutrients = { fibre: clampNum(src.nutrients && src.nutrients.fibre, 0, 200, 0), calcium: clampNum(src.nutrients && src.nutrients.calcium, 0, 6000, 0) };
     out.sleepSheet = Object.assign({}, out.sleepSheet, {
       bed: clampNum(src.sleepSheet.bed, 0, 1439, 1380),
@@ -1205,7 +1279,10 @@
     if (hero.firstChild?.nodeType === Node.TEXT_NODE) hero.firstChild.textContent = (hour < 12 ? "Good morning, " : hour < 18 ? "Good afternoon, " : "Good evening, ");
     if (previous && previous !== today) {
       rollDaily(state, today);
+      resetSleepDraft(true);
       $("#periodDate").value = today;
+      const napDateEl = $("#sleepNapDate");
+      if (napDateEl) napDateEl.value = today;
       const movementDate = $("#movementDate");
       movementDate.max = today;
       if (movementDate.value === previous && $("#movementCancelEdit").hidden) movementDate.value = today;
@@ -1275,6 +1352,7 @@
     renderWater(w);
     renderProtein(w);
     renderSleep(w);
+    renderSleepPage(w);
     renderMood(w);
     renderMove(w);
     renderBasics(w);
@@ -1340,7 +1418,7 @@
     Object.keys(cards).forEach((id) => { if (id.indexOf("c:") === 0 && customIds.indexOf(id) < 0) cards[id].remove(); });
     const otherRects = flip ? {} : null;
     if (flip) ids.forEach((id) => { if (cards[id] !== draggedCard && !cards[id].hidden) otherRects[id] = cards[id].getBoundingClientRect(); });
-    ids.forEach((id) => {
+    ids.forEach((id, idx) => {
       const card = cards[id];
       const hidden = cfg.hidden.indexOf(id) >= 0;
       card.hidden = hidden;
@@ -1354,7 +1432,9 @@
       const grip = card.querySelector("[data-care-drag]");
       if (grip) grip.setAttribute("aria-label", "Drag " + label + " to rearrange. Use arrow keys to move it.");
       card.setAttribute("data-size-label", size);
-      grid.appendChild(card);
+      // Only move a card when its position actually changes, so typing or dragging inside it keeps focus.
+      const ref = grid.children[idx] || null;
+      if (ref !== card) grid.insertBefore(card, ref);
     });
     if (flip) {
       ids.forEach((id) => {
@@ -1637,20 +1717,136 @@
     renderWellness();
   }
 
-  /* ---------- Sleep clock ---------- */
+  /* ---------- Sleep: interactive dial, autosave, naps and the sleep page ---------- */
   const SLEEP_QUALITY = ["", "Restless", "Light", "Okay", "Good", "Deep"];
+  const SLEEP_DEFAULT = { bed: 1380, wake: 420, awake: 0, quality: 0, notes: "" };
+  let sleepDirty = false;
+  let sleepSaveTimer = null;
+  let sleepUndoSnap = null;
+  let sleepEntryIssue = "";
+  let sleepEditorDate = null;
+  let sleepEditorQuality = 0;
+  let sleepEditorDirty = false;
+  let sleepEditorSnap = null;
+  let sleepEditorTimer = null;
+  let sleepEditorIssue = "";
+
   function sleepAtmosphere(bed) {
     const h = Math.floor(bed / 60);
     if (h >= 21 || h < 4) return "night";
     if (h >= 18 || h < 6) return "twilight";
     return "day";
   }
+  function sleepDefaults(date) {
+    return { bed: SLEEP_DEFAULT.bed, wake: SLEEP_DEFAULT.wake, awake: 0, quality: 0, notes: "", date: date || planDateKey() };
+  }
+  function sleepActualFor(bed, wake, awake) {
+    const span = sleepInterval(bed, wake);
+    const awakeM = Math.min(span, Math.max(0, Math.round(Number(awake) || 0)));
+    return { span, awake: awakeM, actual: Math.max(0, span - awakeM) };
+  }
+  function sleepIssueFor(bed, wake, awake) {
+    if (!Number.isFinite(bed) || !Number.isFinite(wake)) return "Enter a bedtime and a wake-up time to autosave.";
+    const { span, actual } = sleepActualFor(bed, wake, awake);
+    if (span <= 0) return "Choose different bed and wake times.";
+    if (actual <= 0) return "With that many awake minutes there’s no sleep left — lower the awake time.";
+    if (actual > WELL_LIMITS.sleep) return "Check the bed and wake times. A sleep entry can be up to 16 hours.";
+    return "";
+  }
   function sleepActual(w) {
     const s = w.sleepSheet;
-    const span = sleepInterval(s.bed, s.wake);
-    const awake = Math.min(span, Math.max(0, Math.round(Number(s.awake) || 0)));
-    return { span, awake, actual: Math.max(0, span - awake) };
+    return sleepActualFor(s.bed, s.wake, s.awake);
   }
+  function resetSleepDraft(clearEditorDate) {
+    clearTimeout(sleepSaveTimer); sleepSaveTimer = null;
+    sleepDirty = false; sleepUndoSnap = null; sleepEntryIssue = "";
+    clearTimeout(sleepEditorTimer); sleepEditorTimer = null;
+    sleepEditorDirty = false; sleepEditorSnap = null; sleepEditorIssue = "";
+    if (clearEditorDate) sleepEditorDate = null;
+  }
+  function setSleepStatus(sel, text, state) {
+    const el = $(sel);
+    if (!el) return;
+    el.textContent = text;
+    el.dataset.state = state || "idle";
+    el.classList.toggle("is-error", state === "error");
+    el.classList.toggle("is-pending", state === "pending");
+    el.classList.toggle("is-saved", state === "saved");
+  }
+  function napDurationText(min) {
+    const m = Math.max(0, Math.round(Number(min) || 0));
+    return m >= 60 ? fmtSleep(m) : m + " min";
+  }
+  function upsertSleepRecord(w, f) {
+    const { awake, actual } = sleepActualFor(f.bed, f.wake, f.awake);
+    const today = planDateKey();
+    const prior = w.logs.sleep.filter((e) => e.date === f.date).at(-1);
+    const entry = {
+      id: prior?.id || uid("s"), kind: "sleep", date: f.date, bed: f.bed, wake: f.wake, awake, actual,
+      quality: Math.round(clampNum(f.quality, 0, 5, 0)), notes: String(f.notes || "").slice(0, 140), at: nowHM()
+    };
+    // One night per date: replace any earlier record for that date instead of duplicating it.
+    const kept = w.logs.sleep.filter((e) => e.date !== f.date);
+    kept.push(entry);
+    kept.sort((a, b) => a.date.localeCompare(b.date));
+    w.logs.sleep = kept;
+    if (f.date === today) {
+      w.sleep = actual;
+      w.sleepSheet = { bed: f.bed, wake: f.wake, awake, quality: entry.quality, notes: entry.notes, date: today };
+    }
+    return entry;
+  }
+  function queueSleepSave(snap, delay) {
+    if (snap && !sleepUndoSnap) sleepUndoSnap = snap;
+    sleepDirty = true;
+    clearTimeout(sleepSaveTimer); sleepSaveTimer = null;
+    renderSleep(wellState());
+    if (delay > 0) sleepSaveTimer = setTimeout(commitSleepAutosave, delay);
+    else commitSleepAutosave();
+  }
+  function commitSleepAutosave() {
+    clearTimeout(sleepSaveTimer); sleepSaveTimer = null;
+    const w = wellState();
+    const s = w.sleepSheet;
+    if (sleepEntryIssue || sleepIssueFor(s.bed, s.wake, s.awake)) { renderSleep(w); return; }
+    const snap = sleepUndoSnap || snapshotState();
+    sleepUndoSnap = null; sleepDirty = false;
+    const today = planDateKey();
+    const target = careCfg(w).targets.sleep;
+    const wasMet = w.sleep > 0 && w.sleep >= target;
+    const entry = upsertSleepRecord(w, { date: today, bed: s.bed, wake: s.wake, awake: s.awake, quality: s.quality, notes: s.notes });
+    persist();
+    renderWellness();
+    const undo = () => restoreSnapshot(snap);
+    if (entry.actual >= target) {
+      if (!wasMet) burst($("#sleepClock"), true);
+      toast("Sleep logged: " + fmtSleep(entry.actual) + " — target met.", undo);
+    } else {
+      toast("Sleep saved: " + fmtSleep(entry.actual) + " (" + fmtClock(entry.bed) + " → " + fmtClock(entry.wake) + ").", undo);
+    }
+  }
+
+  function quickLogSleep(originEl) {
+    const w = wellState();
+    const s = w.sleepSheet;
+    const issue = sleepIssueFor(s.bed, s.wake, s.awake);
+    if (issue) { toast(issue); return; }
+    const snap = snapshotState();
+    const target = careCfg(w).targets.sleep;
+    const wasMet = w.sleep > 0 && w.sleep >= target;
+    const entry = upsertSleepRecord(w, { date: planDateKey(), bed: s.bed, wake: s.wake, awake: s.awake, quality: s.quality, notes: s.notes });
+    resetSleepDraft(false);
+    persist();
+    renderWellness();
+    const undo = () => restoreSnapshot(snap);
+    if (entry.actual >= target) {
+      if (!wasMet) burst(originEl || $("#sleepClock"), true);
+      toast("Sleep logged: " + fmtSleep(entry.actual) + " — target met.", undo);
+    } else {
+      toast("Sleep saved: " + fmtSleep(entry.actual) + " (" + fmtClock(entry.bed) + " → " + fmtClock(entry.wake) + ").", undo);
+    }
+  }
+
   function buildSleepTicks() {
     const g = $("#sleepTicks");
     if (!g || g.childElementCount) return;
@@ -1681,86 +1877,436 @@
     const card = $(".well-sleep");
     if (card) card.dataset.sky = sleepAtmosphere(s.bed);
   }
+  function todayNaps(w) {
+    const today = planDateKey();
+    return (w.logs.naps || []).filter((n) => n.date === today).sort((a, b) => a.start - b.start);
+  }
+  function updateNapMeta(errorEl) {
+    const meta = $("#napMeta");
+    if (!meta) return;
+    const start = timeToMins($("#napStart")?.value), end = timeToMins($("#napEnd")?.value);
+    if (start === null || end === null) { meta.textContent = "Choose start and end times."; return; }
+    const minutes = end - start;
+    if (minutes <= 0) meta.textContent = "End time must be after start time.";
+    else if (minutes > WELL_LIMITS.nap) meta.textContent = napDurationText(minutes) + " — a nap can be up to 4 hours.";
+    else meta.textContent = napDurationText(minutes);
+    if (errorEl) { errorEl.hidden = true; errorEl.textContent = ""; }
+  }
+  function renderNapPopover(w) {
+    const list = $("#napToday");
+    if (!list) return;
+    const todays = todayNaps(w);
+    list.innerHTML = todays.length
+      ? '<p class="nap-today-title">Today’s naps</p><ul>' + todays.map((n) => '<li class="nap-today-row"><span><b>' + esc(fmtClock(n.start)) + ' → ' + esc(fmtClock(n.end)) + '</b><small>' + esc(napDurationText(n.minutes)) + '</small></span><button type="button" class="nap-del" data-nap-del="' + esc(n.id) + '" aria-label="Remove nap from ' + esc(fmtClock(n.start)) + ' to ' + esc(fmtClock(n.end)) + '"><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg></button></li>').join("") + '</ul>'
+      : '<p class="nap-today-empty">No naps today.</p>';
+    const sum = $("#sleepNapSummary");
+    if (sum) {
+      if (todays.length) {
+        const total = todays.reduce((acc, n) => acc + n.minutes, 0);
+        sum.hidden = false;
+        sum.textContent = todays.length + (todays.length === 1 ? " nap" : " naps") + " · " + napDurationText(total);
+      } else { sum.hidden = true; sum.textContent = ""; }
+    }
+  }
   function renderSleep(w) {
     buildSleepTicks();
     const cfg = careCfg(w);
     const s = w.sleepSheet;
+    const target = cfg.targets.sleep;
     const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
     const { actual, awake, span } = sleepActual(w);
+    const issue = sleepEntryIssue || sleepIssueFor(s.bed, s.wake, s.awake);
     placeSleepHandles(w);
     const clock = $("#sleepClock");
     if (clock) clock.setAttribute("aria-label", "Sleep clock: bed at " + fmtClock(s.bed) + ", wake at " + fmtClock(s.wake) + (w.sleep > 0 ? ", " + fmtSleep(w.sleep) + " logged" : "") + ". Drag a handle or use the arrow keys.");
     const inputBed = $("#sleepBedInput"), inputWake = $("#sleepWakeInput");
     if (inputBed && document.activeElement !== inputBed) inputBed.value = minsToTime(s.bed);
     if (inputWake && document.activeElement !== inputWake) inputWake.value = minsToTime(s.wake);
-    const date = $("#sleepDate");
-    if (date) { date.max = planDateKey(); if (document.activeElement !== date) date.value = s.date; }
-    const awakeInput = $("#sleepAwake"); if (awakeInput && document.activeElement !== awakeInput) awakeInput.value = String(s.awake);
-    const notes = $("#sleepNotes"); if (notes && document.activeElement !== notes) notes.value = s.notes || "";
-    $$("[data-sleep-quality]").forEach((btn) => { const on = Number(btn.dataset.sleepQuality) === s.quality; btn.classList.toggle("is-on", on); btn.setAttribute("aria-pressed", on ? "true" : "false"); });
     setText("#sleepValue", actual > WELL_LIMITS.sleep ? "—" : fmtSleep(actual));
-    setText("#sleepGoalSmall", "of " + (cfg.targets.sleep / 60) + " h");
+    setText("#sleepGoalSmall", "of " + (target / 60) + " h");
     let hint = fmtClock(s.bed) + " → " + fmtClock(s.wake) + (awake ? " · " + awake + " min awake" : "");
-    if (!span) hint = "Choose different bed and wake times.";
+    if (sleepEntryIssue) hint = sleepEntryIssue;
+    else if (!span) hint = "Choose different bed and wake times.";
+    else if (actual <= 0) hint = "With that many awake minutes there’s no sleep left — lower the awake time.";
     else if (actual > WELL_LIMITS.sleep) hint = "Check the bed and wake times. A sleep entry can be up to 16 hours.";
     setText("#sleepHint", hint);
+    const hintEl = $("#sleepHint"); if (hintEl) hintEl.classList.toggle("is-error", !!issue);
     const logged = w.sleep;
-    setText("#sleepPct", logged > 0 ? Math.round((logged / cfg.targets.sleep) * 100) + "%" : "0%");
+    let pctText;
+    if (sleepDirty || sleepEntryIssue) pctText = issue ? "—" : Math.round((actual / target) * 100) + "%";
+    else pctText = logged > 0 ? Math.round((logged / target) * 100) + "%" : "0%";
+    setText("#sleepPct", pctText);
+    const balanceMin = sleepDirty || sleepEntryIssue ? actual : (logged > 0 ? logged : actual);
+    let deficitText = "—";
+    if (!issue) {
+      const diff = target - balanceMin;
+      deficitText = diff > 0 ? fmtSleep(diff) + " below target" : diff === 0 ? "On target" : fmtSleep(-diff) + " above target";
+    }
+    setText("#sleepDeficit", deficitText);
+    const defEl = $("#sleepDeficit");
+    if (defEl) { defEl.classList.toggle("is-short", !issue && balanceMin < target); defEl.classList.toggle("is-met", !issue && balanceMin >= target); }
     let foot;
     if (logged <= 0) foot = "No sleep logged yet.";
-    else { const left = cfg.targets.sleep - logged; foot = left <= 0 ? "Target met." : fmtSleep(left) + " short of your " + (cfg.targets.sleep / 60) + " h target."; }
+    else { const left = target - logged; foot = left <= 0 ? "Target met." : fmtSleep(left) + " short of your " + (target / 60) + " h target."; }
     setText("#sleepFoot", foot);
-    const reset = $("#sleepReset");
-    if (reset) reset.hidden = !(logged > 0 || w.logs.sleep.length);
-    const entries = w.logs.sleep.slice().reverse().map((e) => ({
-      kind: "sleep", id: e.id, html: '<span class="wl-main">' + esc(niceDate(e.date)) + " · " + esc(fmtClock(e.bed)) + " → " + esc(fmtClock(e.wake)) + "</span><span class=\"wl-meta\">" + esc(fmtSleep(e.actual)) + (e.quality ? " · " + esc(SLEEP_QUALITY[e.quality]) : "") + (e.awake ? " · " + e.awake + " min awake" : "") + (e.notes ? " · “" + esc(e.notes) + "”" : "") + "</span>"
-    }));
-    renderLog("#sleepLog", "#sleepLogCount", entries, null, "");
-    if ($("#sleepLogCount")) $("#sleepLogCount").textContent = w.logs.sleep.length + (w.logs.sleep.length === 1 ? " night" : " nights");
+    const hasLog = logged > 0 || w.logs.sleep.some((e) => e.date === planDateKey());
+    let savedText = "Autosaves", savedState = "idle";
+    if (issue) { savedText = "Not saved"; savedState = "error"; }
+    else if (sleepDirty) { savedText = "Saving…"; savedState = "pending"; }
+    else if (hasLog) { savedText = "Saved"; savedState = "saved"; }
+    setSleepStatus("#sleepSaved", savedText, savedState);
+    renderNapPopover(w);
   }
   function setSleepHandle(which, mins, opts) {
+    const o = opts || {};
     const w = wellState();
     const s = w.sleepSheet;
     const v = ((Math.round(mins / 5) * 5) % 1440 + 1440) % 1440;
+    const current = which === "bed" ? s.bed : s.wake;
+    if (current === v) { renderSleep(w); return; }
     if (which === "bed") s.bed = v; else s.wake = v;
-    renderSleep(w);
-    if (opts && opts.persist) persist();
-    if (opts && opts.toast) {
-      const { actual } = sleepActual(w);
-      toast(actual > WELL_LIMITS.sleep ? $("#sleepHint").textContent : "Sleep clock set to " + fmtSleep(actual) + ".");
-    }
-  }
-  function saveSleep() {
-    const w = wellState();
-    const s = w.sleepSheet;
-    const { span, awake, actual } = sleepActual(w);
-    if (span <= 0) { toast("Bedtime and wake-up time can’t be the same — move a handle first."); return; }
-    if (actual <= 0) { toast("With that many awake minutes there’s no sleep left to log — lower the awake time."); return; }
-    if (actual > WELL_LIMITS.sleep) { toast("Check the bed and wake times before saving."); return; }
-    const snap = snapshotState();
-    if (!validPlanDate(s.date) || s.date > planDateKey()) { toast("Choose today or a past date for sleep."); return; }
-    const prior = w.logs.sleep.filter((entry) => entry.date === s.date).at(-1);
-    const entry = { id: prior?.id || uid("s"), kind: "sleep", date: s.date, bed: s.bed, wake: s.wake, awake, actual, quality: s.quality, notes: s.notes || "", at: nowHM() };
-    if (prior) w.logs.sleep[w.logs.sleep.indexOf(prior)] = entry;
-    else w.logs.sleep.push(entry);
-    if (s.date === planDateKey()) w.sleep = actual;
-    persist();
-    renderWellness();
-    const undo = () => restoreSnapshot(snap);
-    if (actual >= careCfg(w).targets.sleep) { burst($("#sleepClock"), true); toast("Sleep logged: " + fmtSleep(actual) + " — target met.", undo); }
-    else toast("Sleep saved: " + fmtSleep(actual) + " (" + fmtClock(s.bed) + " → " + fmtClock(s.wake) + ").", undo);
+    sleepEntryIssue = "";
+    if (o.queue) queueSleepSave(o.snap || snapshotState(), o.delay || 0);
+    else renderSleep(w);
   }
   function deleteSleepLog(id) {
     const w = wellState();
     const i = w.logs.sleep.findIndex((e) => e.id === id);
     if (i < 0) return;
     const snap = snapshotState();
-    w.logs.sleep.splice(i, 1);
-    w.sleep = w.logs.sleep.filter((entry) => entry.date === planDateKey()).at(-1)?.actual || 0;
-
+    const [removed] = w.logs.sleep.splice(i, 1);
+    const today = planDateKey();
+    w.sleep = w.logs.sleep.filter((entry) => entry.date === today).at(-1)?.actual || 0;
+    if (removed.date === today) {
+      w.sleepSheet = sleepDefaults(today);
+      resetSleepDraft(false);
+    }
     persist();
     renderWellness();
     toast("Removed that sleep record.", () => restoreSnapshot(snap));
+  }
+
+  function napConflictReason(w, candidate) {
+    const interval = napAbsInterval(candidate);
+    for (const nap of w.logs.naps || []) {
+      if (candidate.id && nap.id === candidate.id) continue;
+      if (nap.date === candidate.date && nap.start === candidate.start && nap.end === candidate.end) return "That nap is already logged.";
+      const other = napAbsInterval(nap);
+      if (interval.start < other.end && interval.end > other.start) return "That nap overlaps another nap.";
+    }
+    for (const sleep of w.logs.sleep || []) {
+      const other = sleepAbsInterval(sleep);
+      if (interval.start < other.end && interval.end > other.start) return "That nap overlaps your night sleep.";
+    }
+    return "";
+  }
+  function addNap(data, errorEl) {
+    const showError = (message) => {
+      if (errorEl) { errorEl.textContent = message; errorEl.hidden = !message; }
+      return null;
+    };
+    const w = wellState();
+    if (!validPlanDate(data.date) || data.date > planDateKey()) return showError("Choose today or a past date for a nap.");
+    if (data.start === null || data.end === null) return showError("Choose a start and end time for the nap.");
+    if (data.end <= data.start) return showError("A nap has to end after it starts.");
+    const minutes = data.end - data.start;
+    if (minutes > WELL_LIMITS.nap) return showError("A nap can be up to 4 hours. Log longer sleep as a night instead.");
+    const candidate = { id: "", kind: "nap", date: data.date, start: data.start, end: data.end, minutes };
+    const conflict = napConflictReason(w, candidate);
+    if (conflict) return showError(conflict);
+    const snap = snapshotState();
+    const entry = { id: uid("nap"), kind: "nap", date: data.date, start: data.start, end: data.end, minutes, at: nowHM() };
+    w.logs.naps.push(entry);
+    w.logs.naps.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+    persist();
+    renderWellness();
+    showError("");
+    toast("Nap added: " + fmtClock(entry.start) + " → " + fmtClock(entry.end) + " (" + napDurationText(minutes) + ").", () => restoreSnapshot(snap));
+    return entry;
+  }
+  function deleteNap(id) {
+    const w = wellState();
+    const i = (w.logs.naps || []).findIndex((n) => n.id === id);
+    if (i < 0) return;
+    const snap = snapshotState();
+    w.logs.naps.splice(i, 1);
+    persist();
+    renderWellness();
+    toast("Nap removed.", () => restoreSnapshot(snap));
+  }
+
+  /* ---------- Dedicated sleep page ---------- */
+  function sleepEditorFields() {
+    const bed = timeToMins($("#sleepPageBed")?.value);
+    const wake = timeToMins($("#sleepPageWake")?.value);
+    const raw = $("#sleepPageAwake")?.value;
+    const awakeRaw = raw === "" || raw === undefined || raw === null ? 0 : Number(raw);
+    const awake = Number.isFinite(awakeRaw) ? Math.round(awakeRaw) : 0;
+    return { date: sleepEditorDate, bed, wake, awakeRaw, awake, quality: sleepEditorQuality, notes: String($("#sleepPageNotes")?.value || "").slice(0, 140) };
+  }
+  function sleepEditorIssueFor(f) {
+    if (f.bed === null || f.wake === null) return "Choose a bedtime and a wake-up time to autosave.";
+    if (!Number.isFinite(f.awakeRaw) || f.awakeRaw < 0) return "Awake minutes need to be 0 or more.";
+    if (f.awakeRaw > 240) return "Awake minutes can be up to 240 for one night.";
+    if (!validPlanDate(f.date) || f.date > planDateKey()) return "Choose today or a past date for sleep.";
+    return sleepIssueFor(f.bed, f.wake, f.awake);
+  }
+  function setEditorStatus(text, state) { setSleepStatus("#sleepEditorStatus", text, state); }
+  function renderSleepEditorPreview() {
+    const f = sleepEditorFields();
+    const target = careCfg(wellState()).targets.sleep;
+    const issue = sleepEditorIssue || sleepEditorIssueFor(f);
+    const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
+    let actual = 0;
+    if (f.bed !== null && f.wake !== null) actual = sleepActualFor(f.bed, f.wake, f.awake).actual;
+    setText("#sleepEditorValue", issue ? "—" : fmtSleep(actual));
+    setText("#sleepEditorGoal", "of " + (target / 60) + " h");
+    let hint = "";
+    if (issue) hint = issue;
+    else hint = fmtClock(f.bed) + " → " + fmtClock(f.wake) + (f.awake ? " · " + f.awake + " min awake" : "");
+    setText("#sleepEditorHint", hint);
+    const hintEl = $("#sleepEditorHint"); if (hintEl) hintEl.classList.toggle("is-error", !!issue);
+    $$("[data-sleep-page-quality]").forEach((btn) => {
+      const on = Number(btn.dataset.sleepPageQuality) === sleepEditorQuality;
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function loadSleepEditor(date) {
+    const today = planDateKey();
+    const d = validPlanDate(date) && date <= today ? date : today;
+    sleepEditorDate = d;
+    const w = wellState();
+    const rec = w.logs.sleep.filter((e) => e.date === d).at(-1);
+    const f = rec || sleepDefaults(d);
+    const set = (id, value) => { const el = $(id); if (el) el.value = value; };
+    set("#sleepPageDate", d);
+    const dateEl = $("#sleepPageDate"); if (dateEl) dateEl.max = today;
+    set("#sleepPageBed", minsToTime(f.bed));
+    set("#sleepPageWake", minsToTime(f.wake));
+    set("#sleepPageAwake", String(rec ? f.awake : 0));
+    set("#sleepPageNotes", rec ? (f.notes || "") : "");
+    sleepEditorQuality = rec ? Math.round(clampNum(f.quality, 0, 5, 0)) : 0;
+    clearTimeout(sleepEditorTimer); sleepEditorTimer = null;
+    sleepEditorDirty = false; sleepEditorSnap = null; sleepEditorIssue = "";
+    const del = $("#sleepPageDelete"); if (del) del.hidden = !rec;
+    setEditorStatus(rec ? "Saved" : "No night logged yet", rec ? "saved" : "idle");
+    renderSleepEditorPreview();
+  }
+  function queueEditorSave(snap, delay) {
+    if (snap && !sleepEditorSnap) sleepEditorSnap = snap;
+    sleepEditorDirty = true;
+    sleepEditorIssue = "";
+    clearTimeout(sleepEditorTimer); sleepEditorTimer = null;
+    renderSleepEditorPreview();
+    const issue = sleepEditorIssueFor(sleepEditorFields());
+    setEditorStatus(issue ? "Not saved" : "Saving…", issue ? "error" : "pending");
+    if (issue) return;
+    if (delay > 0) sleepEditorTimer = setTimeout(commitEditorAutosave, delay);
+    else commitEditorAutosave();
+  }
+  function commitEditorAutosave() {
+    clearTimeout(sleepEditorTimer); sleepEditorTimer = null;
+    const f = sleepEditorFields();
+    const issue = sleepEditorIssueFor(f);
+    if (issue) { renderSleepEditorPreview(); setEditorStatus("Not saved", "error"); return; }
+    const snap = sleepEditorSnap || snapshotState();
+    sleepEditorSnap = null; sleepEditorDirty = false; sleepEditorIssue = "";
+    const date = sleepEditorDate;
+    const today = planDateKey();
+    const w = wellState();
+    const target = careCfg(w).targets.sleep;
+    const wasMet = date === today && w.sleep > 0 && w.sleep >= target;
+    const entry = upsertSleepRecord(w, { date, bed: f.bed, wake: f.wake, awake: f.awake, quality: f.quality, notes: f.notes });
+    persist();
+    renderWellness();
+    const del = $("#sleepPageDelete");
+    if (del) del.hidden = false;
+    setEditorStatus("Saved", "saved");
+    const undo = () => restoreSnapshot(snap);
+    if (date === today && entry.actual >= target) {
+      if (!wasMet) burst($("#sleepChart"), true);
+      toast("Sleep logged: " + fmtSleep(entry.actual) + " — target met.", undo);
+    } else if (date === today) {
+      toast("Sleep saved: " + fmtSleep(entry.actual) + " (" + fmtClock(entry.bed) + " → " + fmtClock(entry.wake) + ").", undo);
+    } else {
+      toast("Sleep updated for " + niceDate(date) + ": " + fmtSleep(entry.actual) + ".", undo);
+    }
+  }
+  function renderSleepPage(w) {
+    const page = $("#sleepPage");
+    if (!page) return;
+    const cfg = careCfg(w);
+    const target = cfg.targets.sleep;
+    const today = planDateKey();
+    const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
+    setText("#sleepPageEyebrow", persona().name + "’s rest");
+    setText("#sleepPageGreeting", "Last 7 nights to " + niceDate(today) + ".");
+    setText("#sleepPageGoal", (target / 60) + " h");
+    const byDate = new Map();
+    w.logs.sleep.forEach((e) => { byDate.set(e.date, e); });
+    const days = Array.from({ length: 7 }, (_, i) => shiftPlanDate(today, i - 6));
+    const loggedDays = days.map((d) => byDate.get(d)).filter(Boolean);
+    const totalMin = loggedDays.reduce((acc, e) => acc + e.actual, 0);
+    const avg = loggedDays.length ? Math.round(totalMin / loggedDays.length) : 0;
+    const met = loggedDays.filter((e) => e.actual >= target).length;
+    const hitRate = loggedDays.length ? Math.round((met / loggedDays.length) * 100) : 0;
+    const todayEntry = byDate.get(today);
+    const balance = target - (todayEntry ? todayEntry.actual : 0);
+    const weekNaps = (w.logs.naps || []).filter((n) => days.includes(n.date));
+    const weekNapMin = weekNaps.reduce((acc, n) => acc + n.minutes, 0);
+    const balanceText = !todayEntry ? "Not logged" : balance > 0 ? fmtSleep(balance) + " short" : balance === 0 ? "On target" : fmtSleep(-balance) + " extra";
+    const stats = $("#sleepPageStats");
+    if (stats) {
+      stats.innerHTML = [
+        ["7-night average", loggedDays.length ? fmtSleep(avg) : "—", loggedDays.length + " of 7 nights logged"],
+        ["Goal hit rate", loggedDays.length ? hitRate + "%" : "—", met + " of " + loggedDays.length + " nights at goal"],
+        ["Today’s balance", balanceText, "Nightly goal " + (target / 60) + " h"],
+        ["Naps this week", weekNapMin ? napDurationText(weekNapMin) : "0 min", weekNaps.length + (weekNaps.length === 1 ? " nap" : " naps")]
+      ].map((s) => '<article class="sleep-stat"><span>' + esc(s[0]) + '</span><strong>' + esc(s[1]) + '</strong><small>' + esc(s[2]) + '</small></article>').join("");
+    }
+
+    // Last-7-nights chart
+    const chart = $("#sleepChart");
+    if (chart) {
+      const maxScale = Math.max(target * 1.25, ...loggedDays.map((e) => e.actual), 600);
+      const goalPct = Math.min(1, target / maxScale);
+      const goalBottom = 34 + goalPct * 138;
+      const cols = days.map((date) => {
+        const e = byDate.get(date);
+        const d = new Date(date + "T12:00:00");
+        const h = e ? Math.min(1, e.actual / maxScale) : 0;
+        const label = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+        const spoken = e ? label + ": " + fmtSleep(e.actual) + (e.actual >= target ? ", goal met" : ", " + fmtSleep(target - e.actual) + " short") : label + ": not logged";
+        return '<div class="sleep-bar-col' + (date === today ? " is-today" : "") + (e ? "" : " is-empty") + '" title="' + esc(spoken) + '" aria-label="' + esc(spoken) + '">'
+          + '<div class="sleep-bar-track"><span class="sleep-bar-fill' + (e && e.actual >= target ? " is-met" : "") + '" style="height:' + (h * 100).toFixed(1) + '%"></span></div>'
+          + '<span class="sleep-bar-day">' + esc(d.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2)) + '</span><span class="sleep-bar-date">' + d.getDate() + '</span></div>';
+      }).join("");
+      chart.innerHTML = '<div class="sleep-chart-plot"><span class="sleep-chart-goal" style="bottom:' + goalBottom.toFixed(1) + 'px" aria-hidden="true"></span><div class="sleep-chart-cols">' + cols + '</div></div>';
+      const summaryText = loggedDays.length ? loggedDays.length + " nights logged · " + met + " at or above goal." : "No nights logged in the last 7 days.";
+      chart.setAttribute("aria-label", "Sleep duration over the last seven nights. " + summaryText);
+      setText("#sleepChartCaption", "Goal " + (target / 60) + " h");
+      setText("#sleepChartSummary", summaryText);
+    }
+
+    // Quality summary
+    const quality = $("#sleepQuality");
+    if (quality) {
+      const rated = w.logs.sleep.filter((e) => e.quality >= 1 && e.quality <= 5);
+      if (!rated.length) quality.innerHTML = '<p class="sleep-empty">No quality ratings yet. Rate a night in Night details.</p>';
+      else {
+        const avgQ = rated.reduce((acc, e) => acc + e.quality, 0) / rated.length;
+        const rows = [5, 4, 3, 2, 1].map((n) => {
+          const count = rated.filter((e) => e.quality === n).length;
+          const pct = Math.round((count / rated.length) * 100);
+          return '<div class="sleep-q-row"><span>' + n + " · " + esc(SLEEP_QUALITY[n]) + '</span><span class="sleep-q-track"><i style="width:' + pct + '%"></i></span><b>' + count + '</b></div>';
+        }).join("");
+        quality.innerHTML = '<p class="sleep-q-avg"><strong>' + avgQ.toFixed(1) + '</strong><span>average quality from ' + rated.length + (rated.length === 1 ? " rated night" : " rated nights") + '</span></p><div class="sleep-q-rows">' + rows + '</div>';
+      }
+    }
+
+    // Night history
+    const history = $("#sleepHistory");
+    if (history) {
+      const logs = w.logs.sleep.slice().sort((a, b) => b.date.localeCompare(a.date));
+      history.innerHTML = logs.length ? logs.map((e) => {
+        const meta = [];
+        if (e.quality) meta.push(SLEEP_QUALITY[e.quality]);
+        if (e.awake) meta.push(e.awake + " min awake");
+        if (e.notes) meta.push("“" + e.notes + "”");
+        return '<li class="sleep-history-row"><div class="sleep-history-main"><span class="sleep-history-date">' + esc(niceDate(e.date)) + '</span><b>' + esc(fmtSleep(e.actual)) + '</b><span class="sleep-history-times">' + esc(fmtClock(e.bed)) + ' → ' + esc(fmtClock(e.wake)) + '</span>' + (meta.length ? '<span class="sleep-history-meta">' + esc(meta.join(" · ")) + '</span>' : "") + '</div><div class="sleep-history-actions"><button type="button" class="link-btn" data-sleep-edit="' + esc(e.date) + '" aria-label="Edit sleep for ' + esc(niceDate(e.date)) + '">Edit</button><button type="button" class="link-btn sleep-danger" data-log-del="sleep:' + esc(e.id) + '" aria-label="Remove sleep for ' + esc(niceDate(e.date)) + '">Remove</button></div></li>';
+      }).join("") : '<li class="sleep-empty">No nights logged yet. Changes you make to tonight’s sleep appear here.</li>';
+      setText("#sleepHistoryCount", logs.length + (logs.length === 1 ? " night" : " nights"));
+    }
+
+    // Naps list and total
+    const naps = (w.logs.naps || []).slice().sort((a, b) => b.date.localeCompare(a.date) || b.start - a.start);
+    const napList = $("#sleepNapList");
+    if (napList) {
+      napList.innerHTML = naps.length ? naps.map((n) => '<li class="sleep-nap-row"><span><b>' + esc(niceDate(n.date)) + '</b> · ' + esc(fmtClock(n.start)) + ' → ' + esc(fmtClock(n.end)) + '</span><span class="sleep-nap-dur">' + esc(napDurationText(n.minutes)) + '</span><button type="button" class="nap-del" data-nap-del="' + esc(n.id) + '" aria-label="Remove nap on ' + esc(niceDate(n.date)) + ' from ' + esc(fmtClock(n.start)) + ' to ' + esc(fmtClock(n.end)) + '"><svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg></button></li>').join("") : '<li class="sleep-empty">No naps logged yet.</li>';
+      const totalNap = naps.reduce((acc, n) => acc + n.minutes, 0);
+      setText("#sleepNapTotal", naps.length ? naps.length + (naps.length === 1 ? " nap · " : " naps · ") + napDurationText(totalNap) : "No naps yet");
+    }
+    const napDate = $("#sleepNapDate");
+    if (napDate) {
+      napDate.max = today;
+      if (!validPlanDate(napDate.value) || napDate.value > today) { napDate.value = today; napDate.min = shiftPlanDate(today, -365); }
+      if (!napDate.min) napDate.min = shiftPlanDate(today, -365);
+    }
+    updateSleepNapMeta();
+    const reset = $("#sleepReset");
+    if (reset) reset.hidden = !(w.logs.sleep.length || (w.logs.naps || []).length || w.sleep > 0);
+    setText("#sleepPageFoot", w.logs.sleep.length + (w.logs.sleep.length === 1 ? " night" : " nights") + " and " + (w.logs.naps || []).length + ((w.logs.naps || []).length === 1 ? " nap" : " naps") + " saved.");
+
+    // Keep the editor in step with saved data unless the person is editing it.
+    const form = $("#sleepEditorForm");
+    const wanted = sleepEditorDate || today;
+    if (!sleepEditorDirty && form && !form.contains(document.activeElement)) {
+      loadSleepEditor(wanted);
+    } else if (sleepEditorDirty) {
+      renderSleepEditorPreview();
+    }
+  }
+  function updateSleepNapMeta() {
+    const meta = $("#sleepNapDuration");
+    if (!meta) return;
+    const start = timeToMins($("#sleepNapStart")?.value), end = timeToMins($("#sleepNapEnd")?.value);
+    if (start === null || end === null) { meta.textContent = "Choose times."; return; }
+    const minutes = end - start;
+    if (minutes <= 0) meta.textContent = "End must be after start.";
+    else if (minutes > WELL_LIMITS.nap) meta.textContent = napDurationText(minutes) + " · max 4 h";
+    else meta.textContent = napDurationText(minutes);
+  }
+  function clearNapPageError() {
+    const err = $("#sleepNapError");
+    if (err) { err.hidden = true; err.textContent = ""; }
+  }
+  function submitSleepNap() {
+    const data = {
+      date: $("#sleepNapDate")?.value || "",
+      start: timeToMins($("#sleepNapStart")?.value),
+      end: timeToMins($("#sleepNapEnd")?.value)
+    };
+    const entry = addNap(data, $("#sleepNapError"));
+    if (entry) clearNapPageError();
+    return entry;
+  }
+  function onDashboardSleepTime(which, value, immediate) {
+    const m = timeToMins(value);
+    const w = wellState();
+    const s = w.sleepSheet;
+    if (m === null) {
+      sleepEntryIssue = which === "bed" ? "Enter a bedtime to autosave." : "Enter a wake-up time to autosave.";
+      renderSleep(w);
+      return;
+    }
+    sleepEntryIssue = "";
+    const current = which === "bed" ? s.bed : s.wake;
+    if (current === m) {
+      if (immediate && sleepDirty) queueSleepSave(sleepUndoSnap || snapshotState(), 0);
+      else renderSleep(w);
+      return;
+    }
+    const before = snapshotState();
+    if (which === "bed") s.bed = m; else s.wake = m;
+    queueSleepSave(before, immediate ? 0 : 450);
+  }
+  function onEditorFieldInput(immediate) {
+    queueEditorSave(snapshotState(), immediate ? 0 : 650);
+  }
+  function toggleNapPopover(force) {
+    const pop = $("#napPopover"), btn = $("#napToggle");
+    if (!pop || !btn) return;
+    const open = typeof force === "boolean" ? force : pop.hidden;
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) {
+      const err = $("#napError"); if (err) { err.hidden = true; err.textContent = ""; }
+      updateNapMeta();
+      const start = $("#napStart"); if (start) start.focus({ preventScroll: true });
+    } else if (btn) {
+      btn.focus({ preventScroll: true });
+    }
   }
 
   /* ---------- Mood ---------- */
@@ -2407,24 +2953,33 @@
       which = db <= dw ? "bed" : "wake";
     }
     e.preventDefault();
-    sleepDrag = { which, clock, pointerId: e.pointerId };
+    // A drag is one edit: keep the pre-drag snapshot so Undo restores the whole gesture.
+    clearTimeout(sleepSaveTimer); sleepSaveTimer = null;
+    sleepDrag = { which, clock, pointerId: e.pointerId, snap: snapshotState(), moved: false };
     clock.classList.add("is-dragging");
     const active = which === "bed" ? $("#sleepBedHandle") : $("#sleepWakeHandle");
     if (active && active.focus) active.focus({ preventScroll: true });
     try { clock.setPointerCapture(e.pointerId); } catch (err) {}
-    if (!handleEl) setSleepHandle(which, dialTimeFromEvent(clock, e), {});
+    if (!handleEl) {
+      const v = dialTimeFromEvent(clock, e);
+      if ((which === "bed" ? s.bed : s.wake) !== v) { sleepDrag.moved = true; setSleepHandle(which, v, {}); }
+    }
   }
   function onSleepPointerMove(e) {
-    if (!sleepDrag) return;
-    setSleepHandle(sleepDrag.which, dialTimeFromEvent(sleepDrag.clock, e), {});
+    if (!sleepDrag || (e.pointerId !== undefined && e.pointerId !== sleepDrag.pointerId)) return;
+    const v = dialTimeFromEvent(sleepDrag.clock, e);
+    const s = wellState().sleepSheet;
+    if ((sleepDrag.which === "bed" ? s.bed : s.wake) === v) return;
+    sleepDrag.moved = true;
+    setSleepHandle(sleepDrag.which, v, {});
   }
-  function onSleepPointerUp() {
-    if (!sleepDrag) return;
-    const clock = sleepDrag.clock;
-    clock.classList.remove("is-dragging");
+  function onSleepPointerUp(e) {
+    if (!sleepDrag || (e && e.pointerId !== undefined && e.pointerId !== sleepDrag.pointerId)) return;
+    const drag = sleepDrag;
+    drag.clock.classList.remove("is-dragging");
     sleepDrag = null;
-    persist();
-    renderSleep(wellState());
+    if (drag.moved) queueSleepSave(drag.snap, 0);
+    else renderSleep(wellState());
   }
   function onSleepHandleKey(e) {
     const handle = e.target instanceof Element ? e.target.closest("[data-sleep-handle]") : null;
@@ -2435,11 +2990,15 @@
     let delta = 0;
     if (e.key === "ArrowRight" || e.key === "ArrowUp") delta = step;
     else if (e.key === "ArrowLeft" || e.key === "ArrowDown") delta = -step;
-    else if (e.key === "Home") { setSleepHandle(which, 0, { persist: true, toast: true }); e.preventDefault(); return; }
-    else if (e.key === "End") { setSleepHandle(which, 1425, { persist: true, toast: true }); e.preventDefault(); return; }
+    else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      const target = e.key === "Home" ? 0 : 1425;
+      setSleepHandle(which, target, { queue: true, snap: snapshotState(), delay: 420 });
+      return;
+    }
     if (!delta) return;
     e.preventDefault();
-    setSleepHandle(which, (which === "bed" ? s.bed : s.wake) + delta, { persist: true, toast: true });
+    setSleepHandle(which, (which === "bed" ? s.bed : s.wake) + delta, { queue: true, snap: snapshotState(), delay: 420 });
   }
 
   /* ---------- delegated wellness events ---------- */
@@ -2490,14 +3049,38 @@
     const moodTag = t.closest("[data-mood-tag]");
     if (moodTag) { toggleMoodTag(moodTag.dataset.moodTag); return true; }
     if (t.closest("#moodSave")) { saveMood(); return true; }
-    if (t.closest("#sleepSave")) { saveSleep(); return true; }
-    const sq = t.closest("[data-sleep-quality]");
-    if (sq) {
-      const w = wellState();
-      const v = Number(sq.dataset.sleepQuality);
-      w.sleepSheet.quality = w.sleepSheet.quality === v ? 0 : v;
-      persist();
-      renderSleep(w);
+    const sleepOpen = t.closest("[data-sleep-open]");
+    if (sleepOpen) {
+      const pop = $("#napPopover"), toggle = $("#napToggle");
+      if (pop) pop.hidden = true;
+      if (toggle) toggle.setAttribute("aria-expanded", "false");
+      goToPage("sleep");
+      return true;
+    }
+    if (t.closest("[data-sleep-back]")) { goToPage("care"); return true; }
+    if (t.closest("#napToggle")) { toggleNapPopover(); return true; }
+    if (t.closest("#napClose")) { toggleNapPopover(false); return true; }
+    const napDel = t.closest("[data-nap-del]");
+    if (napDel) { deleteNap(napDel.dataset.napDel); return true; }
+    const sleepEdit = t.closest("[data-sleep-edit]");
+    if (sleepEdit) {
+      const date = sleepEdit.dataset.sleepEdit;
+      loadSleepEditor(date);
+      const bed = $("#sleepPageBed");
+      if (bed) { bed.scrollIntoView({ behavior: prefersReduced() ? "auto" : "smooth", block: "center" }); bed.focus({ preventScroll: true }); }
+      return true;
+    }
+    if (t.closest("#sleepPageDelete")) {
+      const rec = wellState().logs.sleep.filter((e) => e.date === sleepEditorDate).at(-1);
+      if (rec) deleteSleepLog(rec.id);
+      return true;
+    }
+    const pageQuality = t.closest("[data-sleep-page-quality]");
+    if (pageQuality) {
+      const v = Number(pageQuality.dataset.sleepPageQuality);
+      const before = snapshotState();
+      sleepEditorQuality = sleepEditorQuality === v ? 0 : v;
+      queueEditorSave(before, 0);
       return true;
     }
     const basicBtn = t.closest("[data-well-basic]");
@@ -2556,12 +3139,14 @@
   }
   function deleteAllSleep() {
     const w = wellState();
-    if (!w.sleep && !w.logs.sleep.length) return;
-    if (!window.confirm("Clear this profile’s entire sleep history?")) return;
+    if (!w.sleep && !w.logs.sleep.length && !(w.logs.naps || []).length) return;
+    if (!window.confirm("Clear this profile’s entire sleep history, including naps?")) return;
     const snap = snapshotState();
     w.sleep = 0;
     w.logs.sleep = [];
-    w.sleepSheet = { bed: 1380, wake: 420, awake: 0, quality: 0, notes: "", date: planDateKey() };
+    w.logs.naps = [];
+    w.sleepSheet = sleepDefaults(planDateKey());
+    resetSleepDraft(false);
     persist();
     renderWellness();
     toast("Sleep history cleared.", () => restoreSnapshot(snap));
@@ -2652,6 +3237,12 @@
     document.addEventListener("submit", (e) => {
       if (!(e.target instanceof Element)) return;
       else if (e.target.id === "careCustomForm") { e.preventDefault(); careAddCustomTracker(); }
+      else if (e.target.id === "napForm") {
+        e.preventDefault();
+        const entry = addNap({ date: planDateKey(), start: timeToMins($("#napStart")?.value), end: timeToMins($("#napEnd")?.value) }, $("#napError"));
+        if (entry) updateNapMeta();
+      } else if (e.target.id === "sleepNapForm") { e.preventDefault(); submitSleepNap(); }
+      else if (e.target.id === "sleepEditorForm") e.preventDefault();
     });
     document.addEventListener("input", (e) => {
       const el = e.target;
@@ -2673,7 +3264,11 @@
         el._saveT = setTimeout(() => { persist(); renderWellness(); }, 260);
         return;
       }
-      if (el.id === "moodNote" || el.id === "checkinNote" || el.id === "sleepNotes") return;
+      if (el.id === "sleepBedInput" || el.id === "sleepWakeInput") { onDashboardSleepTime(el.id === "sleepBedInput" ? "bed" : "wake", el.value, false); return; }
+      if (el.id === "napStart" || el.id === "napEnd") { updateNapMeta($("#napError")); return; }
+      if (el.id === "sleepNapStart" || el.id === "sleepNapEnd") { updateSleepNapMeta(); clearNapPageError(); return; }
+      if (el.id === "sleepPageBed" || el.id === "sleepPageWake" || el.id === "sleepPageAwake" || el.id === "sleepPageNotes") { onEditorFieldInput(false); return; }
+      if (el.id === "moodNote" || el.id === "checkinNote") return;
     });
     document.addEventListener("change", (e) => {
       const el = e.target;
@@ -2681,25 +3276,24 @@
       if (el.dataset.customSlider) { const w = wellState(); w.customValues[el.dataset.customSlider] = Number(el.value); persist(); renderWellness(); return; }
       if (el.dataset.customNotes) { persist(); renderWellness(); return; }
       if (el.id === "sleepBedInput" || el.id === "sleepWakeInput") {
-        const m = timeToMins(el.value);
-        if (m !== null) setSleepHandle(el.id === "sleepBedInput" ? "bed" : "wake", m, { persist: true });
+        onDashboardSleepTime(el.id === "sleepBedInput" ? "bed" : "wake", el.value, true);
         return;
       }
-      if (el.id === "sleepDate") {
-        const w = wellState();
-        if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) { w.sleepSheet.date = el.value; persist(); }
+      if (el.id === "napStart" || el.id === "napEnd") { updateNapMeta($("#napError")); return; }
+      if (el.id === "sleepNapStart" || el.id === "sleepNapEnd") { updateSleepNapMeta(); clearNapPageError(); return; }
+      if (el.id === "sleepNapDate") {
+        clearNapPageError();
+        if (!validPlanDate(el.value) || el.value > planDateKey()) el.value = planDateKey();
         return;
       }
-      if (el.id === "sleepAwake") {
-        const w = wellState();
-        w.sleepSheet.awake = clampNum(el.value, 0, 240, 0);
-        persist(); renderSleep(w);
+      if (el.id === "sleepPageDate") {
+        const today = planDateKey();
+        if (validPlanDate(el.value) && el.value <= today) loadSleepEditor(el.value);
+        else { el.value = sleepEditorDate || today; loadSleepEditor(el.value); }
         return;
       }
-      if (el.id === "sleepNotes") {
-        const w = wellState();
-        w.sleepSheet.notes = String(el.value || "").slice(0, 140);
-        persist();
+      if (el.id === "sleepPageBed" || el.id === "sleepPageWake" || el.id === "sleepPageAwake" || el.id === "sleepPageNotes") {
+        onEditorFieldInput(true);
         return;
       }
       // customisation panel
@@ -3873,7 +4467,7 @@
   /* ---------- Pages: each area is its own hash-routed page ---------- */
   // Today keeps the greeting, Today’s rhythm and Little anchors; the other four
   // areas open full-width on their own address (#/planner, #/care, #/money, #/notes).
-  const PAGE_TITLES = { today: "Today", planner: "Planner", care: "Everyday care", money: "Money", notes: "Little notes", movement: "Movement", mood: "Mood Studio", body: "Body Progress" };
+  const PAGE_TITLES = { today: "Today", planner: "Planner", care: "Everyday care", money: "Money", notes: "Little notes", movement: "Movement", mood: "Mood Studio", body: "Body Progress", sleep: "Sleep" };
   // Old scroll targets still work for the palette and map onto the routed pages.
   const SCROLL_PAGES = { top: "today", timeline: "today", rituals: "today", week: "planner", wellness: "care", money: "money", note: "notes" };
   let pendingScrollId = null;
@@ -3929,6 +4523,7 @@
     if (page === "movement") movement?.enter();
     bodyProgress?.render();
     if (page === "mood") moodStudio?.render();
+    if (page === "sleep") renderSleepPage(wellState());
     if (page === "planner") planner?.enter();
     setActiveNav(page);
     syncTitle();
@@ -4499,7 +5094,7 @@
           <div class="tcc-head"><span class="tcc-title">${icon("i-care-sleep")}<span>Sleep</span></span><span class="tcc-pct">${logged ? Math.round((w.sleep / cfg.targets.sleep) * 100) + "%" : "—"}</span></div>
           <div class="tcc-val"><strong>${esc(valText)}</strong></div>
           <div class="tcc-sub">${esc(fmtClock(sheet.bed))} → ${esc(fmtClock(sheet.wake))}</div>
-          <button class="tcc-quick" type="button" data-dash-care-quick="sleep">${logged ? "Update sleep" : "Log sleep"}</button>
+          <button class="tcc-quick" type="button" data-dash-care-quick="sleep">${logged ? "Open sleep" : "Log sleep"}</button>
         </div>`;
       }
       if (id === "move") {
@@ -4831,6 +5426,11 @@
     const bell = t.closest('[data-action="notifications"]');
     if (bell) { togglePopover(); return; }
     if (!t.closest(".bell-wrap")) closePopover();
+    const napPop = $("#napPopover");
+    if (napPop && !napPop.hidden && !t.closest("#napPopover") && !t.closest("#napToggle")) {
+      napPop.hidden = true;
+      $("#napToggle")?.setAttribute("aria-expanded", "false");
+    }
 
     if (t.classList.contains("modal-backdrop") || t.classList.contains("palette-backdrop")) { hideOverlay(); return; }
     if (t.closest("[data-close]")) { hideOverlay(); return; }
@@ -4858,7 +5458,7 @@
       else if (kind === "protein") {
         const metric = proteinMetric(wellState());
         logProteinActive(metric === "protein" ? WELL_MEAL : NUTRIENTS[metric].step, dashQuick);
-      } else if (kind === "sleep") saveSleep();
+      } else if (kind === "sleep") { if (wellState().sleep > 0) goToPage("sleep"); else quickLogSleep(dashQuick); }
       else if (kind === "move") dashQuickMove(dashQuick);
       else if (kind === "basics") dashQuickBasics();
       return;
@@ -4981,6 +5581,7 @@
     if (key === "Escape") {
       if (openOverlay) { e.preventDefault(); hideOverlay(); }
       else if (addKind) { e.preventDefault(); closeAddRitual(true); }
+      else if ($("#napPopover") && !$("#napPopover").hidden) { e.preventDefault(); toggleNapPopover(false); }
       else closePopover();
       return;
     }

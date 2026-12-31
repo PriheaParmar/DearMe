@@ -40,9 +40,5 @@ dearme-couple/
 dearme-hosted/
 our-little-home/
 
-# Root-level files from other experiments
-body-progress.css
-body-progress.js
-mood-studio.css
-mood-studio.js
+# Local tools
 tools/extract_characters.py
