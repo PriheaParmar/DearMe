@@ -1,7 +1,7 @@
 window.DearMeOnboarding = (() => {
   "use strict";
 
-  const profiles = { poppy: "Poppy", tany: "Tanishk" };
+  const profiles = { poppy: "Poppy", tany: "Tany" };
   const coupleSpace = "https://dear-me-couple.mintyhyssop256.chatgpt.site";
   const activities = [
     { id: "wake", label: "Wake up", time: "07:00", icon: "i-sun" },

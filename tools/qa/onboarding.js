@@ -26,9 +26,10 @@ async function verify(browser, { profile, width }) {
     const choose = role => click(`.setup-role[data-role="${role}"]`);
     const next = () => click("#onboardingNext");
     const partner = profile === "poppy" ? "tany" : "poppy";
-    const name = profile === "poppy" ? "Poppy Rose" : "Tanishk";
+    const name = profile === "poppy" ? "Poppy Rose" : "Tany";
 
     await find("#onboarding").waitFor(visibility);
+    assert.equal(await page.getByRole("radio", { name: "Tany", exact: true }).count(), 1);
     const backdrop = await find("#onboarding").evaluate((element) => {
       const style = getComputedStyle(element, "::backdrop");
       return { image: style.backgroundImage, motion: style.animationName };
@@ -49,7 +50,7 @@ async function verify(browser, { profile, width }) {
     await click("#onboardingInvite summary");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await choose(profile);
-    await find("#onboardingName").fill(name);
+    if (profile === "poppy") await find("#onboardingName").fill(name);
     await next();
     await click("#onboardingSuggest");
     await find('[name="lunchTime"]').fill("13:15");
@@ -123,7 +124,7 @@ async function verify(browser, { profile, width }) {
     assert.equal((await saved()).profileSetup.completed["2027-01-08"][0], "wake");
 
     await click(".active-profile");
-    assert.match(await text("#onboardingPartner"), profile === "poppy" ? /Invite Tanishk/ : /Invite Poppy/);
+    assert.match(await text("#onboardingPartner"), profile === "poppy" ? /Invite Tany/ : /Invite Poppy/);
     assert.equal(await find("#onboardingPartner").getAttribute("href"), coupleSpace + "/app#/notes");
     await click("#editPersonalSetup");
     assert.equal(await find("#onboardingRoles").isHidden(), true);
