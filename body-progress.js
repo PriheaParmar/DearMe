@@ -141,12 +141,8 @@ window.createBodyProgress = function createBodyProgress(api) {
     const field = el(quick ? "bpQuickInput" : "bpEntry");
     try {
       const old = !quick && weights().find((entry) => entry.id === editingWeight);
-      let parsed = parseWeight(field.value, quick ? {date:api.today(), at:api.nowHM(), unit:el("bpQuickUnit").value} : {date:el("bpDate").value, at:el("bpTime").value});
-      if (old && field.value.trim() === convert(old.kg).toFixed(1)) parsed.kg = old.kg;
-      const duplicate = weights().find((entry) => entry.id !== old?.id && entry.date === parsed.date &&
-        (entry.at === parsed.at || Math.abs(entry.kg - parsed.kg) < 0.05 && Math.abs(minutes(entry.at)-minutes(parsed.at)) <= 10));
-      if (duplicate) throw Error("A similar reading already exists. Open Weight history to review or edit it.");
-      const record = { ...parsed, id:old?.id || api.uid("wt"), kind:"weight",
+      const fallback = quick ? {date:api.today(), at:api.nowHM(), unit:el("bpQuickUnit").value} : {date:el("bpDate").value, at:el("bpTime").value};
+      const record = { ...makeWeightRecord(field.value, fallback, old),
         clothing: quick ? "" : el("bpClothing").value.trim(), note:quick ? "" : el("bpNote").value.trim() };
       if (quick) field.value = ""; else resetWeight();
       const saved = change(weights(), record, old ? "Measurement updated." : "Measurement saved.");
@@ -157,6 +153,20 @@ window.createBodyProgress = function createBodyProgress(api) {
         else display.animate([{transform:"translateY(6px)",opacity:.5},{transform:"none",opacity:1}],{duration:300,easing:"ease-out"});
       }
     } catch (error) { set(message, error.message); }
+  }
+
+  function makeWeightRecord(raw, fallback, old) {
+    const parsed = parseWeight(raw, fallback);
+    if (old && raw.trim() === convert(old.kg).toFixed(1)) parsed.kg = old.kg;
+    const duplicate = weights().find((entry) => entry.id !== old?.id && entry.date === parsed.date &&
+      (entry.at === parsed.at || Math.abs(entry.kg - parsed.kg) < 0.05 && Math.abs(minutes(entry.at) - minutes(parsed.at)) <= 10));
+    if (duplicate) throw Error("A similar reading already exists. Open Weight history to review or edit it.");
+    return { ...parsed, id: old?.id || api.uid("wt"), kind: "weight" };
+  }
+
+  function initialWeight(raw, chosenUnit) {
+    if (!/^\d+(?:[.,]\d+)?$/.test(raw)) throw Error("Enter a number for your starting weight, or leave it blank.");
+    return { ...makeWeightRecord(raw, { date: api.today(), at: api.nowHM(), unit: chosenUnit }), clothing: "", note: "" };
   }
   const minutes = (at) => Number(at.slice(0,2))*60 + Number(at.slice(3));
   function resetWeight() {
@@ -761,5 +771,5 @@ window.createBodyProgress = function createBodyProgress(api) {
     profile = null;
   }
 
-  return {render,exportPhotos,stagePhotos,discardAlbum,refreshAlbum};
+  return {render,exportPhotos,stagePhotos,discardAlbum,refreshAlbum,initialWeight};
 };

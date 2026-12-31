@@ -13,18 +13,20 @@
     // first paint so there is no flash of the wrong theme.
     (function () {
       try {
-        var q = new URLSearchParams(location.search).get('view');
         var s = JSON.parse(localStorage.getItem('dearme-2027-v1') || '{}');
-        var v = q === 'poppy' || q === 'tany' ? q : (s.view === 'tany' ? 'tany' : 'poppy');
+        var bound = s.profileSetup && s.profileSetup.profile;
+        var v = bound === 'tany' || bound === 'poppy' ? bound : (s.view === 'tany' ? 'tany' : 'poppy');
+        if (bound !== 'tany' && bound !== 'poppy') document.documentElement.setAttribute('data-setup-needed', '');
         document.documentElement.setAttribute('data-theme', v);
         if (s.reduceMotion) document.documentElement.classList.add('gentle-motion');
         var rail = localStorage.getItem('dearme-2027-sidebar') === 'rail';
         var w = window.innerWidth || document.documentElement.clientWidth;
         if ((w > 760 && w <= 1180) || (rail && w > 760)) document.documentElement.classList.add('is-rail');
-      } catch (e) {}
+      } catch (e) { document.documentElement.setAttribute('data-setup-needed', ''); }
     })();
   </script>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="onboarding.css" />
 </head>
 <body data-page="today">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -207,17 +209,6 @@
             <kbd>Ctrl K</kbd>
           </button>
 
-          <div class="persona-switch" role="tablist" aria-label="Choose whose view to open">
-            <button class="persona-btn is-active" type="button" role="tab" aria-label="Poppy" aria-controls="main" aria-selected="true" data-persona="poppy">
-              <img src="public/art/avatar-poppy.jpg" alt="" />
-              <span>Poppy</span>
-            </button>
-            <button class="persona-btn" type="button" role="tab" aria-label="Tany" aria-controls="main" aria-selected="false" data-persona="tany">
-              <img src="public/art/avatar-tany.jpg" alt="" />
-              <span>Tany</span>
-            </button>
-          </div>
-
           <div class="bell-wrap">
             <button class="icon-btn" type="button" data-action="notifications" aria-label="Notifications" aria-expanded="false">
               <svg class="ico"><use href="#i-bell"></use></svg>
@@ -232,8 +223,9 @@
             </div>
           </div>
 
-          <button class="icon-btn profile-btn" type="button" data-action="settings" aria-label="Open settings" title="Settings">
-            <svg class="ico" aria-hidden="true"><use href="#i-sliders"></use></svg>
+          <button class="profile-btn active-profile" type="button" data-action="settings" aria-label="Open settings" title="Settings">
+            <img id="activeProfileImage" src="public/art/avatar-poppy.jpg" alt="" width="26" height="26" />
+            <span id="activeProfileName">Poppy</span>
           </button>
         </div>
       </header>
@@ -318,6 +310,16 @@
             </div>
           </header>
           <div class="timeline" id="timelineList" aria-live="polite"></div>
+          <section class="daily-routine" id="dailyRoutine" aria-labelledby="dailyRoutineTitle" hidden>
+            <header><h3 id="dailyRoutineTitle">My usual day</h3><button class="link-btn" type="button" id="dailyRoutineEdit">Edit routine</button></header>
+            <ul id="dailyRoutineList"></ul>
+            <form id="dailyRoutineAdjust" class="routine-adjust" hidden>
+              <label for="dailyWakeToday">Today’s wake-up</label>
+              <input id="dailyWakeToday" type="time" required />
+              <button class="btn btn-secondary btn-small" type="submit">Adjust today</button>
+              <button class="link-btn" id="dailyWakeReset" type="button" hidden>Use usual time</button>
+            </form>
+          </section>
         </section>
 
         <section class="anchors" id="rituals" aria-labelledby="ritualsTitle">
@@ -1629,22 +1631,15 @@
         <svg class="ico"><use href="#i-x"></use></svg>
       </button>
       <h2 id="settingsTitle">Make it yours</h2>
-      <p class="modal-sub">Both profiles and their shared records are stored in this browser.</p>
+      <p class="modal-sub">Your plans and care records are saved in this browser.</p>
 
-      <div class="settings-block">
-        <p class="settings-label">Whose view is open?</p>
-        <div class="view-cards">
-          <button class="view-card" type="button" data-settings-view="poppy">
-            <img src="public/art/avatar-poppy.jpg" alt="" />
-            <span><strong>Poppy’s view</strong></span>
-            <span class="view-radio" aria-hidden="true"></span>
-          </button>
-          <button class="view-card" type="button" data-settings-view="tany">
-            <img src="public/art/avatar-tany.jpg" alt="" />
-            <span><strong>Tany’s view</strong></span>
-            <span class="view-radio" aria-hidden="true"></span>
-          </button>
-        </div>
+      <div class="settings-row">
+        <div><strong id="settingsProfileName">Your profile</strong><small>Display name, My usual day, and Little Anchors.</small></div>
+        <button class="btn btn-secondary btn-small" id="editPersonalSetup" type="button">Edit setup</button>
+      </div>
+      <div class="settings-row">
+        <div><strong>Connect with your partner</strong><small>Use your signed-in Couple Space to invite your partner and exchange letters.</small></div>
+        <a class="btn btn-secondary btn-small" id="onboardingPartner" href="https://dear-me-couple.mintyhyssop256.chatgpt.site/app#/notes" target="_blank" rel="noopener noreferrer">Invite partner</a>
       </div>
 
       <label class="switch-row" for="gentleToggle">
@@ -1680,6 +1675,84 @@
       <p id="backupStatus" role="status"></p>
     </div>
   </div>
+
+  <dialog class="setup-dialog" id="onboarding" aria-labelledby="onboardingTitle">
+    <div class="setup-layout">
+      <aside class="setup-art" aria-hidden="true">
+        <span class="setup-wordmark">Dear Me <span>✦</span></span>
+        <img class="setup-poppy" src="public/art/poppy-wave.webp" alt="" />
+        <img class="setup-tany" src="public/art/tany-coffee.webp" alt="" />
+      </aside>
+      <div class="setup-content">
+        <header class="setup-heading">
+          <p class="setup-step" id="onboardingStep">1 of 3</p>
+          <h1 id="onboardingTitle" tabindex="-1">Make yourself at home</h1>
+        </header>
+        <form class="setup-form" id="onboardingForm" novalidate>
+          <section data-setup-step>
+            <fieldset class="setup-roles" id="onboardingRoles">
+              <legend>Choose who you are in this space</legend>
+              <label class="setup-role" data-role="poppy">
+                <input type="radio" name="profile" value="poppy" />
+                <span><img src="public/art/avatar-poppy.jpg" width="42" height="42" alt="" /><strong>Poppy</strong></span>
+              </label>
+              <label class="setup-role" data-role="tany">
+                <input type="radio" name="profile" value="tany" />
+                <span><img src="public/art/avatar-tany.jpg" width="42" height="42" alt="" /><strong>Tanishk</strong></span>
+              </label>
+            </fieldset>
+            <p class="setup-hint" id="onboardingLocked" hidden></p>
+            <label class="setup-field">What should Dear Me call you?
+              <input id="onboardingName" name="displayName" type="text" maxlength="36" autocomplete="nickname" placeholder="Optional" />
+            </label>
+          </section>
+          <section data-setup-step hidden>
+            <p class="setup-hint">Choose what repeats on an ordinary day. You can leave any item off.</p>
+            <button class="link-btn setup-suggest" id="onboardingSuggest" type="button">Use suggested routine</button>
+            <div class="setup-routine-fields" id="onboardingRoutine"></div>
+            <label class="setup-field setup-weekend">Weekend wake-up <small>Optional</small>
+              <input name="weekendWake" type="time" />
+            </label>
+            <p class="setup-preview" id="onboardingPreview" aria-live="polite"></p>
+          </section>
+          <section data-setup-step hidden>
+            <fieldset class="setup-anchor-group">
+              <legend>Choose a few Little Anchors</legend>
+              <p class="setup-hint">They’ll be ready to tick on Today.</p>
+              <div class="setup-anchors" id="onboardingAnchors"></div>
+              <label class="setup-field">Add your own anchor
+                <input name="customAnchor" type="text" maxlength="58" placeholder="Optional" />
+              </label>
+            </fieldset>
+            <fieldset class="setup-weight" id="onboardingWeight">
+              <legend>Starting weight <small>Optional</small></legend>
+              <p class="setup-hint">Save a private reading in Body Progress.</p>
+              <div class="setup-weight-fields">
+                <label class="setup-field">Weight<input name="weight" type="text" inputmode="decimal" maxlength="12" placeholder="e.g. 62.4" /></label>
+                <label class="setup-field">Unit<select name="weightUnit"><option value="kg">kg</option><option value="lb">lb</option></select></label>
+              </div>
+            </fieldset>
+          </section>
+          <p class="setup-error" id="onboardingIssue" role="alert"></p>
+          <footer class="setup-actions">
+            <button class="btn btn-ghost-plain" id="onboardingCancel" type="button" hidden>Cancel</button>
+            <button class="btn btn-secondary" id="onboardingBack" type="button" hidden>Back</button>
+            <button class="btn btn-primary" id="onboardingNext" type="submit">Continue <span aria-hidden="true">→</span></button>
+          </footer>
+        </form>
+        <details class="setup-invite" id="onboardingInvite">
+          <summary>I have a partner invite</summary>
+          <form id="onboardingInviteForm" novalidate>
+            <label class="setup-field">Dear Me invite link<input type="url" id="onboardingLink" autocomplete="off" placeholder="Paste your partner’s link" required /></label>
+            <p class="setup-hint">Open your signed-in Couple Space to accept it.</p>
+            <p class="setup-error" id="onboardingInviteIssue" role="alert"></p>
+            <button class="btn btn-secondary btn-small" type="submit">Open invite</button>
+          </form>
+        </details>
+        <label class="setup-restore" id="onboardingRestore"><span>Restore a backup</span><input type="file" id="onboardingRestoreFile" accept=".json,application/json" /></label>
+      </div>
+    </div>
+  </dialog>
 
   <!-- Command palette -->
   <div class="palette-backdrop" id="paletteModal" hidden>
@@ -1849,6 +1922,7 @@
   <script src="care-polish.js"></script>
   <link rel="stylesheet" href="focus.css" />
   <script src="focus.js"></script>
+  <script src="onboarding.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

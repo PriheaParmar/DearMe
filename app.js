@@ -363,6 +363,7 @@
 
   let state = makeDefaultState();
   let littleHome, homeFrame;
+  let onboarding;
   let openOverlay = null; // { el, type, restore }
   let toastTimer = 0;
   let activeUndo = null;
@@ -385,7 +386,11 @@
   const icon = (id, cls) => `<svg class="ico${cls ? " " + cls : ""}" aria-hidden="true"><use href="#${id}"></use></svg>`;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toMinutes = (t) => { const p = String(t || "00:00").split(":"); return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0); };
-  const persona = () => PROFILES[state.view] || PROFILES.poppy;
+  const persona = () => {
+    const profile = PROFILES[state.view];
+    const name = state.profileSetup?.name;
+    return name ? { ...profile, name, heroEm: name + ".", ritualsEyebrow: name + "’s rituals", noteTitle: "For you, " + name } : profile;
+  };
   const eventDone = (id) => !!(state.checks.events && state.checks.events[id]);
   const prefersReduced = () => state.reduceMotion || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const snapshotState = () => JSON.parse(JSON.stringify(state));
@@ -616,10 +621,11 @@
     const savedRituals = savedChecks.rituals && typeof savedChecks.rituals === "object" ? savedChecks.rituals : {};
     const s = makeDefaultState();
 
+    s.profileSetup = window.DearMeOnboarding.sanitize(raw.profileSetup);
     s.view = raw.view === "tany" ? "tany" : "poppy";
     const q = new URLSearchParams(location.search).get("view");
-    const fromQuery = applyQuery && (q === "poppy" || q === "tany");
-    if (fromQuery) s.view = q;
+    if (s.profileSetup) s.view = s.profileSetup.profile;
+    else if (applyQuery && window.DearMeOnboarding.isProfile(q)) s.view = q;
     s.plannerDate = validPlanDate(raw.plannerDate) ? raw.plannerDate : null;
     s.plannerMode = ["day", "week", "month"].includes(raw.plannerMode) ? raw.plannerMode : null;
     s.plannerGoals = sanitizePlannerGoals(raw.plannerGoals);
@@ -828,12 +834,12 @@
   /* ---------- Theme + persona ---------- */
   function applyTheme() {
     document.documentElement.setAttribute("data-theme", state.view);
-    $$(".persona-btn").forEach((btn) => {
-      const on = btn.dataset.persona === state.view;
-      btn.classList.toggle("is-active", on);
-      btn.setAttribute("aria-selected", on ? "true" : "false");
-      btn.tabIndex = on ? 0 : -1;
-    });
+    const p = persona();
+    $("#activeProfileImage").src = p.avatar;
+    $("#activeProfileName").textContent = p.name;
+    $(".active-profile").setAttribute("aria-label", "Open settings for " + p.name);
+    $("#settingsProfileName").textContent = p.name;
+    $("#onboardingPartner").textContent = "Invite " + window.DearMeOnboarding.profiles[state.view === "poppy" ? "tany" : "poppy"];
     document.documentElement.classList.toggle("gentle-motion", !!state.reduceMotion);
   }
 
@@ -848,6 +854,7 @@
     syncNote();
     renderFinance();
     renderTodayDashboard();
+    onboarding?.renderRoutine();
     requestAnimationFrame(positionNavIndicator);
   }
 
@@ -920,46 +927,6 @@
       renderAll(false);
       toast("Change undone.");
     };
-  }
-
-  function setView(view, opts) {
-    if (!PROFILES[view]) return;
-    const options = opts || {};
-    const changed = state.view !== view;
-    if (changed) {
-      // Flush a pending sleep edit for the profile being left before switching.
-      if (sleepDirty) commitSleepAutosave(); else { clearTimeout(sleepSaveTimer); sleepSaveTimer = null; }
-      if (sleepEditorDirty) commitEditorAutosave(); else { clearTimeout(sleepEditorTimer); sleepEditorTimer = null; }
-      resetSleepDraft(false);
-      littleHome?.closeCareLog();
-      littleHome?.closeQuick();
-      dismissToast();
-    }
-    state.view = view;
-    persist();
-    updateBell();
-    applyTheme();
-    syncSettingsCards();
-    if (changed) {
-      moodTags = [];
-      checkinTags = [];
-      for (const id of ["moodNote", "checkinNote", "waterInput", "proteinInput", "bpQuickInput"]) if (document.getElementById(id)) document.getElementById(id).value = "";
-      if (currentPage() === "movement") movement?.enter();
-      expanded.clear();
-      editingId = null;
-      closeRowMenu(false);
-      renderPersona(options.animate !== false);
-      renderTimeline(options.animate !== false);
-      updateDerived();
-    } else {
-      renderRituals();
-    }
-    renderTodayDashboard();
-    try {
-      const url = new URL(location.href);
-      url.searchParams.set("view", view);
-      history.replaceState(null, "", url.pathname.split("/").pop() + url.search + url.hash);
-    } catch (e) {}
   }
 
   function renderPersona(animate) {
@@ -1374,7 +1341,7 @@
         const sleep = w.logs.sleep.filter((entry) => entry.date === today && !entry.nap).at(-1);
         w.sleep = Number(sleep?.actual) || 0;
         w.mood = Number(w.logs.mood.filter((entry) => entry.date === today).at(-1)?.mood) || 0;
-        if (w.sleepSheet.date !== today) w.sleepSheet = { bed: 1380, wake: 420, awake: 0, quality: 0, notes: "", date: today };
+        if (w.sleepSheet.date !== today) w.sleepSheet = sleepDefaults(today, save, profile);
         w.checkinDraft = null;
         w.day = today;
       }
@@ -1927,8 +1894,17 @@
     if (h >= 18 || h < 6) return "twilight";
     return "day";
   }
-  function sleepDefaults(date) {
-    return { bed: SLEEP_DEFAULT.bed, wake: SLEEP_DEFAULT.wake, awake: 0, quality: 0, notes: "", date: date || planDateKey() };
+  function sleepDefaults(date = planDateKey(), save = state, profile = save.view) {
+    const setup = save.profileSetup?.profile === profile ? save.profileSetup : null;
+    const weekday = new Date(date + "T12:00:00").getDay();
+    const weekend = weekday === 0 || weekday === 6;
+    const preferredBed = timeToMins(setup?.routine.bed?.time);
+    const preferredWake = timeToMins((weekend && setup?.weekendWake) || setup?.routine.wake?.time);
+    const bed = preferredBed ?? SLEEP_DEFAULT.bed;
+    const wake = preferredWake ?? SLEEP_DEFAULT.wake;
+    return sleepIssueFor(bed, wake, 0)
+      ? { ...SLEEP_DEFAULT, awake: 0, quality: 0, notes: "", date }
+      : { bed, wake, awake: 0, quality: 0, notes: "", date };
   }
   function sleepActualFor(bed, wake, awake) {
     const span = sleepInterval(bed, wake);
@@ -3658,11 +3634,6 @@
   }
 
   function syncSettingsCards() {
-    $$(".view-card").forEach((card) => {
-      const on = card.dataset.settingsView === state.view;
-      card.classList.toggle("is-active", on);
-      card.setAttribute("aria-pressed", on ? "true" : "false");
-    });
     const gentle = $("#gentleToggle");
     if (gentle) gentle.checked = !!state.reduceMotion;
   }
@@ -4612,6 +4583,10 @@
       throw Error("Records changed while the backup was opening. Try again when the app is idle.");
     }
     next.photoAlbum = pendingAlbum;
+    if (original.profileSetup) {
+      next.view = original.profileSetup.profile;
+      if (next.profileSetup?.profile !== next.view) next.profileSetup = original.profileSetup;
+    }
     // The previous album remains active until the main save points to the staged album.
     state = next;
     unreadableSave = false;
@@ -4638,6 +4613,7 @@
     $("#periodDate").value = planDateKey();
     closePopover();
     renderAll(false);
+    syncTitle();
     planner?.render();
     return cleanup;
   }
@@ -4662,6 +4638,7 @@
       const message = cleaned ? "Backup restored." : "Backup restored. The browser could not remove the previous album copy.";
       backupStatus(message);
       toast(message);
+      return true;
     } catch (error) {
       backupStatus(error instanceof SyntaxError ? "This file is not a valid Dear Me backup." : error.message || "The backup could not be restored.");
     } finally { backupBusy = false; }
@@ -4689,6 +4666,9 @@
       const fresh = makeDefaultState();
       fresh.view = state.view;
       fresh.reduceMotion = state.reduceMotion;
+      if (state.profileSetup) {
+        fresh.profileSetup = window.DearMeOnboarding.sanitize({ profile: state.view, name: state.profileSetup.name });
+      }
       rollDaily(fresh);
       const cleaned = await replaceSavedData(fresh, []);
       poseIndex.poppy = 0;
@@ -5316,7 +5296,82 @@
     closeRowMenu(false);
     closeResetConfirm(false);
     syncSettingsCards();
-    showOverlay($("#settingsModal"), "settings", $(".view-card.is-active") || $(".modal-close"));
+    showOverlay($("#settingsModal"), "settings", $("#editPersonalSetup"));
+  }
+
+  function savePersonalSetup(setup, chosenAnchors, weight, weightUnit) {
+    if (state.profileSetup && state.profileSetup.profile !== setup.profile) return "This browser already has a Dear Me profile.";
+    const previous = state;
+    state = snapshotState();
+    state.profileSetup = setup;
+    state.view = setup.profile;
+    const care = wellState();
+    try {
+      if (weight) {
+        care.logs.weight.push(bodyProgress.initialWeight(weight, weightUnit));
+        care.config.bodyProgress ||= { measurements: [], victories: [] };
+        care.config.bodyProgress.unit = weightUnit;
+      }
+      const today = planDateKey();
+      const priorSleepDefaults = sleepDefaults(today, previous, state.view);
+      if (!care.logs.sleep.some((entry) => entry.date === today) &&
+          !sleepDirty && sameSaveValue(care.sleepSheet, priorSleepDefaults)) care.sleepSheet = sleepDefaults(today);
+    } catch (error) {
+      state = previous;
+      return error.message;
+    }
+    const list = state.rituals[state.view];
+    const titles = new Set(list.map((item) => item.title.toLowerCase()));
+    const additions = chosenAnchors.filter(({ id, title }) => {
+      const name = title.toLowerCase();
+      if (titles.has(name) || (id && list.some((item) => item.id === "setup-" + id))) return false;
+      titles.add(name);
+      return true;
+    });
+    if (list.length + additions.length > MAX_RITUALS) {
+      state = previous;
+      return "There is space for " + (MAX_RITUALS - list.length) + " more Little Anchors. Deselect a few to continue.";
+    }
+    for (const { id, title, icon } of additions) {
+      list.push({ id: id ? "setup-" + id : uid("r"), title, icon, meta: "", week: null });
+    }
+    if (!persist()) { state = previous; return storageIssue; }
+    if (previous.view !== state.view) {
+      resetSleepDraft(true);
+      moodTags = [];
+      checkinTags = [];
+      expanded.clear();
+      editingId = null;
+    }
+    dismissToast();
+    renderAll(false);
+    planner?.render();
+    if (currentPage() === "movement") movement?.enter();
+    syncTitle();
+    return "";
+  }
+
+  function toggleRoutineItem(id) {
+    const setup = state.profileSetup;
+    if (!setup?.routine[id]) return;
+    const date = planDateKey();
+    const before = snapshotState();
+    const selected = new Set(setup.completed[date]);
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    if (selected.size) setup.completed[date] = [...selected];
+    else delete setup.completed[date];
+    if (!persist()) state = before;
+    onboarding.renderRoutine();
+  }
+
+  function adjustRoutineToday(wake) {
+    const setup = state.profileSetup;
+    if (!setup?.routine.wake) return;
+    const previous = setup.override;
+    setup.override = wake ? { date: planDateKey(), wake } : null;
+    if (!persist()) setup.override = previous;
+    onboarding.renderRoutine();
   }
 
   /* ---------- Today dashboard overview, quick logging & customisation ---------- */
@@ -5679,13 +5734,10 @@
   /* ---------- Command palette ---------- */
   function getCommands() {
     const next = nextEvent();
-    const imgIcon = (src) => `<span class="pi-icon"><img src="${src}" alt=""></span>`;
     const svgIcon = (id) => `<span class="pi-icon">${icon(id)}</span>`;
     const me = persona().name;
     return [
       ...Object.keys(PAGE_TITLES).map((page) => ({ group: "Pages", label: PAGE_TITLES[page], sub: page === "notes" ? "Letters, shared goals and memories" : "", icon: svgIcon(PAGE_ICONS[page]), key: "Page", run: () => goToPage(page) })),
-      { group: "Switch view", label: "Switch to Poppy’s view", sub: "", icon: imgIcon(PROFILES.poppy.avatar), key: "View", run: () => setView("poppy") },
-      { group: "Switch view", label: "Switch to Tany’s view", sub: "", icon: imgIcon(PROFILES.tany.avatar), key: "View", run: () => setView("tany") },
       { group: "Do something", label: "Add a plan", sub: "", icon: svgIcon("i-plus"), key: "Action", run: openAdd },
       { group: "Do something", label: "Log a glass of water", sub: "Add 250 ml to " + me + "’s water", icon: svgIcon("i-droplet"), key: "Care", run: () => logWellness("water", WELL_GLASS) },
       { group: "Do something", label: "Log a protein meal", sub: "Add 30 g to " + me + "’s protein", icon: svgIcon("i-utensils"), key: "Care", run: () => logWellness("protein", WELL_MEAL) },
@@ -5786,9 +5838,6 @@
     const charEl = t.closest(".hero-art .char");
     if (charEl) { cyclePose(charEl); return; }
 
-    const personaBtn = t.closest(".persona-btn");
-    if (personaBtn) { setView(personaBtn.dataset.persona); return; }
-
     if (t.closest("#sidebarToggle")) { toggleSidebar(); return; }
     if (t.closest("#noteToggle") || (noteSealed && t.closest(".note-letter"))) { toggleNote(); return; }
 
@@ -5866,9 +5915,6 @@
       return;
     }
 
-    const viewCard = t.closest("[data-settings-view]");
-    if (viewCard) { setView(viewCard.dataset.settingsView, { animate: true }); return; }
-
     // Anchors: add form and remove button
     if (t.closest("[data-add-ritual]")) { openAddRitual(); return; }
     if (t.closest("[data-add-cancel]")) { closeAddRitual(true); return; }
@@ -5900,15 +5946,8 @@
   }
 
   function onDocumentKeydown(e) {
+    if (onboarding?.open) return;
     const key = e.key;
-    const personaTab = e.target.closest?.(".persona-btn");
-    if (personaTab && ["ArrowRight", "ArrowLeft", "Home", "End"].includes(key)) {
-      e.preventDefault();
-      const next = key === "Home" ? "poppy" : key === "End" ? "tany" : personaTab.dataset.persona === "poppy" ? "tany" : "poppy";
-      setView(next);
-      $(`.persona-btn[data-persona="${next}"]`).focus();
-      return;
-    }
     const menu = $("#rowMenu");
     if (key === "Escape" && menu && !menu.hidden) {
       e.preventDefault();
@@ -6218,7 +6257,7 @@
   /* ---------- Boot ---------- */
   function init() {
     state = loadState();
-    if (storedState === null && !unreadableSave) persist();
+    const savedProfileHint = (storedState !== null && !unreadableSave) || window.DearMeOnboarding.isProfile(new URLSearchParams(location.search).get("view"));
     bodyProgress = window.createBodyProgress({
       wellState, persist, nowHM, uid, reduced: prefersReduced, esc, toast,
       today: planDateKey, shift: shiftPlanDate, validDate: validPlanDate,
@@ -6370,6 +6409,19 @@
     }
     applyPage(initialPage, {});
     window.addEventListener("hashchange", () => applyPage(pageFromHash(currentPage()), { fromHash: true }));
+
+    onboarding = window.DearMeOnboarding.create({
+      setup: () => state.profileSetup,
+      profile: () => state.view,
+      hasSavedProfile: () => savedProfileHint,
+      today: planDateKey,
+      clock: (time) => fmtClock(timeToMins(time)),
+      save: savePersonalSetup,
+      tick: toggleRoutineItem,
+      adjust: adjustRoutineToday,
+      restore: importBackup
+    });
+    onboarding.init();
 
     requestAnimationFrame(positionNavIndicator);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(positionNavIndicator);
