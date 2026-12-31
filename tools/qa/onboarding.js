@@ -29,6 +29,12 @@ async function verify(browser, { profile, width }) {
     const name = profile === "poppy" ? "Poppy Rose" : "Tanishk";
 
     await find("#onboarding").waitFor(visibility);
+    const backdrop = await find("#onboarding").evaluate((element) => {
+      const style = getComputedStyle(element, "::backdrop");
+      return { image: style.backgroundImage, motion: style.animationName };
+    });
+    assert.match(backdrop.image, /repeating-linear-gradient/);
+    assert.equal(backdrop.motion, "none");
     if (process.env.DEARME_SETUP_SHOTS && width > 1000) {
       await page.screenshot({ path: path.join(process.env.DEARME_SETUP_SHOTS, "dear-me-onboarding-desktop.png") });
     }
@@ -53,7 +59,12 @@ async function verify(browser, { profile, width }) {
     }
     await next();
     await click('#onboardingAnchors label:has([value="read"]) span');
-    await find('[name="customAnchor"]').fill("Write a postcard");
+    await page.getByRole("textbox", { name: "Custom anchor 1" }).fill("Write a postcard");
+    await click("#onboardingAddAnchor");
+    await page.getByRole("textbox", { name: "Custom anchor 2" }).fill("Water the plants");
+    await click("#onboardingAddAnchor");
+    await page.getByRole("textbox", { name: "Custom anchor 3" }).fill("Remove me");
+    await page.getByRole("button", { name: "Remove custom anchor 3" }).click();
     if (profile === "poppy") {
       await find('[name="weight"]').fill("4");
       await next();
@@ -63,7 +74,7 @@ async function verify(browser, { profile, width }) {
       await find('[name="weightUnit"]').selectOption("lb");
     }
     await next();
-    await find("#dailyRoutine").waitFor(visibility);
+    await find('#timelineList [data-routine-row="wake"]').waitFor(visibility);
     assert.equal(await find("#onboarding").isHidden(), true);
     assert.equal(await find("html").getAttribute("data-theme"), profile);
     assert.equal(await text("#activeProfileName"), name);
@@ -74,18 +85,31 @@ async function verify(browser, { profile, width }) {
     assert.equal(state.wellness[profile].logs.weight.length, profile === "poppy" ? 1 : 0);
     assert.equal(state.wellness[partner].logs.weight.length, 0);
     assert.equal(state.wellness[profile].logs.sleep.length, 0);
-    assert.equal(state.rituals[profile].length, 2);
+    assert.equal(state.rituals[profile].length, 3);
     assert.equal(state.rituals[partner].length, 0);
     assert.match(await text("#ritualList"), /Read 10 pages/);
+    assert.match(await text("#ritualList"), /Write a postcard/);
+    assert.match(await text("#ritualList"), /Water the plants/);
+    assert.doesNotMatch(await text("#ritualList"), /Remove me/);
     assert.equal(await find('#ritualList [data-check="ritual"]').first().getAttribute("aria-pressed"), "false");
 
+    await page.goto(entry + "#/planner");
+    await find("#plannerQuickInput").fill("Rhythm order test today 9am");
+    await click("#plannerQuickAdd");
+    await page.goto(entry + "#/today");
+    const titles = await find("#timelineList .tl-row h3").allTextContents();
+    assert.equal(titles.length, 7);
+    assert.match(titles[2], /Bath or shower/);
+    assert.match(titles[3], /Rhythm order test/);
+    assert.match(titles[4], /Lunch/);
+    assert.equal(await find("#dailyRoutineList").count(), 0);
     await click('[data-routine-tick="wake"]');
     await find('#ritualList [data-check="ritual"]').first().click();
     assert.equal(await find('[data-routine-tick="wake"]').getAttribute("aria-pressed"), "true");
     await find("#dailyWakeToday").fill("09:00");
     await click("#dailyRoutineAdjust [type=submit]");
-    assert.match(await text('[data-routine-tick="brush"] time'), /9:10 am/i);
-    assert.match(await text('[data-routine-tick="lunch"] time'), /1:15 pm/i);
+    assert.match(await text('[data-routine-row="brush"] time'), /9:10 am/i);
+    assert.match(await text('[data-routine-row="lunch"] time'), /1:15 pm/i);
     const persisted = await saved();
     await page.goto(entry + "?view=" + partner + "#/today");
     assert.equal(await find("html").getAttribute("data-theme"), profile);
@@ -94,8 +118,8 @@ async function verify(browser, { profile, width }) {
 
     await page.clock.fastForward(5 * 60 * 1000);
     assert.equal(await find('[data-routine-tick="wake"]').getAttribute("aria-pressed"), "false");
-    assert.match(await text('[data-routine-tick="wake"] time'), /8:30 am/i);
-    assert.match(await text('[data-routine-tick="brush"] time'), /8:40 am/i);
+    assert.match(await text('[data-routine-row="wake"] time'), /8:30 am/i);
+    assert.match(await text('[data-routine-row="brush"] time'), /8:40 am/i);
     assert.equal((await saved()).profileSetup.completed["2027-01-08"][0], "wake");
 
     await click(".active-profile");
@@ -108,7 +132,7 @@ async function verify(browser, { profile, width }) {
     await click('#onboardingAnchors label:has([value="read"]) span');
     await find('[name="customAnchor"]').fill("Write a postcard");
     await next();
-    assert.equal((await saved()).rituals[profile].length, 2);
+    assert.equal((await saved()).rituals[profile].length, 3);
     await click("#settingsModal [data-close]");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);

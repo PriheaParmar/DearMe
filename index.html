@@ -306,20 +306,17 @@
               <h2 id="timelineTitle">Today’s rhythm</h2>
             </div>
             <div class="timeline-tools">
+              <button class="link-btn timeline-routine-edit" type="button" id="dailyRoutineEdit" hidden>Edit routine</button>
               <a class="dash-link" href="#/planner">Planner <svg class="ico"><use href="#i-arrow-right"></use></svg></a>
             </div>
           </header>
           <div class="timeline" id="timelineList" aria-live="polite"></div>
-          <section class="daily-routine" id="dailyRoutine" aria-labelledby="dailyRoutineTitle" hidden>
-            <header><h3 id="dailyRoutineTitle">My usual day</h3><button class="link-btn" type="button" id="dailyRoutineEdit">Edit routine</button></header>
-            <ul id="dailyRoutineList"></ul>
-            <form id="dailyRoutineAdjust" class="routine-adjust" hidden>
-              <label for="dailyWakeToday">Today’s wake-up</label>
-              <input id="dailyWakeToday" type="time" required />
-              <button class="btn btn-secondary btn-small" type="submit">Adjust today</button>
-              <button class="link-btn" id="dailyWakeReset" type="button" hidden>Use usual time</button>
-            </form>
-          </section>
+          <form id="dailyRoutineAdjust" class="routine-adjust" hidden>
+            <label for="dailyWakeToday">Today’s wake-up</label>
+            <input id="dailyWakeToday" type="time" required />
+            <button class="btn btn-secondary btn-small" type="submit">Adjust today</button>
+            <button class="link-btn" id="dailyWakeReset" type="button" hidden>Use usual time</button>
+          </form>
         </section>
 
         <section class="anchors" id="rituals" aria-labelledby="ritualsTitle">
@@ -1720,9 +1717,14 @@
               <legend>Choose a few Little Anchors</legend>
               <p class="setup-hint">They’ll be ready to tick on Today.</p>
               <div class="setup-anchors" id="onboardingAnchors"></div>
-              <label class="setup-field">Add your own anchor
-                <input name="customAnchor" type="text" maxlength="58" placeholder="Optional" />
-              </label>
+              <div class="setup-custom-anchors" id="onboardingCustomAnchors"></div>
+              <button class="link-btn setup-add-anchor" id="onboardingAddAnchor" type="button">+ Add another anchor</button>
+              <template id="onboardingAnchorRow">
+                <div class="setup-custom-anchor">
+                  <label class="setup-field"><span></span><input name="customAnchor" type="text" maxlength="58" placeholder="e.g. Water the plants" /></label>
+                  <button class="btn btn-secondary btn-small" type="button" data-remove-setup-anchor>Remove</button>
+                </div>
+              </template>
             </fieldset>
             <fieldset class="setup-weight" id="onboardingWeight">
               <legend>Starting weight <small>Optional</small></legend>

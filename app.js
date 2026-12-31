@@ -854,7 +854,6 @@
     syncNote();
     renderFinance();
     renderTodayDashboard();
-    onboarding?.renderRoutine();
     requestAnimationFrame(positionNavIndicator);
   }
 
@@ -3773,6 +3772,20 @@
     </article>`;
   }
 
+  function routineRowHtml(item, index, done) {
+    const { id, icon: glyph, label, time } = item;
+    return `<article class="tl-row tl-routine${done ? " is-done" : ""}" data-routine-row="${id}" style="--i:${index}">
+      <div class="tl-time"><time class="tl-clock" datetime="${time}">${fmtClock(timeToMins(time))}</time></div>
+      <div class="tl-rail" aria-hidden="true"><span class="tl-node">${icon("i-check")}</span></div>
+      <div class="tl-body"><div class="tl-main">
+        <span class="tl-icon">${icon(glyph)}</span>
+        <div class="tl-text"><h3 class="tl-routine-title">${esc(label)}</h3></div>
+        <button class="tick${done ? " is-on" : ""}" type="button" data-routine-tick="${id}" aria-pressed="${done}"
+          aria-label="Mark ${esc(label)} ${done ? "as not done" : "as done"}">${icon("i-check")}</button>
+      </div></div>
+    </article>`;
+  }
+
   function renderTimeline(animate) {
     const list = $("#timelineList");
     if (!list) return;
@@ -3780,9 +3793,19 @@
     closeRowMenu(false);
     const events = visibleEvents();
     const next = nextEvent();
+    const date = new Date();
+    const today = planDateKey(date);
+    const setup = state.profileSetup;
+    const routine = window.DearMeOnboarding.scheduled(setup, today, date.getDay());
+    const checked = setup?.completed[today] || [];
+    const items = [
+      ...events.map((event) => ({ time: event.time, event })),
+      ...routine.map((item) => ({ time: item.time, routine: item }))
+    ].sort((a, b) => a.time.localeCompare(b.time));
+    const focusedRoutine = list.contains(document.activeElement) ? document.activeElement.dataset.routineTick : null;
+    onboarding?.renderRoutineControls();
 
-    if (!events.length) {
-      const p = persona();
+    if (!items.length) {
       list.innerHTML = `<div class="tl-empty"><span class="tl-empty-icon">${icon("i-sparkles")}</span><div class="tl-empty-copy"><strong>Nothing here just yet</strong></div><button class="btn btn-secondary btn-small" type="button" data-action="add">${icon("i-plus")}<span>Add activity</span></button></div>`;
       return;
     }
@@ -3791,17 +3814,17 @@
     let nowInserted = false;
     const now = nowHM();
     const nowMinutes = toMinutes(now);
-    let index = 0;
-    events.forEach((e) => {
-      if (!nowInserted && toMinutes(e.time) > nowMinutes) {
+    items.forEach((item, index) => {
+      if (!nowInserted && toMinutes(item.time) > nowMinutes) {
         html += nowLineHtml(now);
         nowInserted = true;
       }
-      html += eventRowHtml(e, index, next);
-      index += 1;
+      html += item.event ? eventRowHtml(item.event, index, next)
+        : routineRowHtml(item.routine, index, checked.includes(item.routine.id));
     });
     if (!nowInserted) html += nowLineHtml(now);
     list.innerHTML = html;
+    if (focusedRoutine) $(`[data-routine-tick="${focusedRoutine}"]`, list)?.focus({ preventScroll: true });
   }
 
   function focusInRow(id, selector) {
@@ -5330,7 +5353,8 @@
     });
     if (list.length + additions.length > MAX_RITUALS) {
       state = previous;
-      return "There is space for " + (MAX_RITUALS - list.length) + " more Little Anchors. Deselect a few to continue.";
+      const available = MAX_RITUALS - list.length;
+      return "You can add " + available + " more " + (available === 1 ? "anchor" : "anchors") + ". Uncheck a suggestion or remove a custom anchor.";
     }
     for (const { id, title, icon } of additions) {
       list.push({ id: id ? "setup-" + id : uid("r"), title, icon, meta: "", week: null });
@@ -5362,7 +5386,7 @@
     if (selected.size) setup.completed[date] = [...selected];
     else delete setup.completed[date];
     if (!persist()) state = before;
-    onboarding.renderRoutine();
+    renderTimeline(false);
   }
 
   function adjustRoutineToday(wake) {
@@ -5371,7 +5395,7 @@
     const previous = setup.override;
     setup.override = wake ? { date: planDateKey(), wake } : null;
     if (!persist()) setup.override = previous;
-    onboarding.renderRoutine();
+    renderTimeline(false);
   }
 
   /* ---------- Today dashboard overview, quick logging & customisation ---------- */
@@ -6000,12 +6024,16 @@
     if (!list) return;
     list.addEventListener("submit", onTimelineSubmit);
     list.addEventListener("keydown", onTimelineKeydown);
+    list.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-routine-tick]");
+      if (button) toggleRoutineItem(button.dataset.routineTick);
+    });
 
     // Drag a row by its handle; drop on another row to swap their times.
     list.addEventListener("dragstart", (e) => {
       const grip = e.target instanceof Element ? e.target.closest(".tl-grip") : null;
       if (!grip) { e.preventDefault(); return; }
-      const row = grip.closest(".tl-row");
+      const row = grip.closest(".tl-row[data-event]");
       if (!row) return;
       dragId = row.dataset.event;
       closeRowMenu(false);
@@ -6017,7 +6045,7 @@
     });
     list.addEventListener("dragover", (e) => {
       if (!dragId) return;
-      const row = e.target instanceof Element ? e.target.closest(".tl-row") : null;
+      const row = e.target instanceof Element ? e.target.closest(".tl-row[data-event]") : null;
       if (!row || row.dataset.event === dragId) return;
       e.preventDefault();
       try { e.dataTransfer.dropEffect = "move"; } catch (err) {}
@@ -6027,11 +6055,11 @@
       }
     });
     list.addEventListener("dragleave", (e) => {
-      const row = e.target instanceof Element ? e.target.closest(".tl-row") : null;
+      const row = e.target instanceof Element ? e.target.closest(".tl-row[data-event]") : null;
       if (row && !(e.relatedTarget instanceof Node && row.contains(e.relatedTarget))) row.classList.remove("is-drop-target");
     });
     list.addEventListener("drop", (e) => {
-      const row = e.target instanceof Element ? e.target.closest(".tl-row") : null;
+      const row = e.target instanceof Element ? e.target.closest(".tl-row[data-event]") : null;
       if (!dragId) return;
       e.preventDefault();
       const from = dragId;
@@ -6044,7 +6072,7 @@
       $$(".tl-row.is-dragging, .tl-row.is-drop-target", list).forEach((r) => r.classList.remove("is-dragging", "is-drop-target"));
     });
     list.addEventListener("contextmenu", (e) => {
-      const row = e.target instanceof Element ? e.target.closest(".tl-row") : null;
+      const row = e.target instanceof Element ? e.target.closest(".tl-row[data-event]") : null;
       if (!row || (e.target instanceof Element && e.target.closest(".tl-edit-form"))) return;
       e.preventDefault();
       openRowMenu(row.dataset.event, e.clientX, e.clientY, $(".tl-more", row));
@@ -6414,10 +6442,10 @@
       setup: () => state.profileSetup,
       profile: () => state.view,
       hasSavedProfile: () => savedProfileHint,
+      maxAnchors: MAX_RITUALS,
       today: planDateKey,
       clock: (time) => fmtClock(timeToMins(time)),
       save: savePersonalSetup,
-      tick: toggleRoutineItem,
       adjust: adjustRoutineToday,
       restore: importBackup
     });

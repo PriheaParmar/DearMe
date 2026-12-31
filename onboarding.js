@@ -90,9 +90,10 @@ window.DearMeOnboarding = (() => {
     const panels = Array.from(form.querySelectorAll("[data-setup-step]"));
     const steps = ["Make yourself at home", "My usual day", "Make it yours"];
     const routineFields = el("onboardingRoutine");
-    const schedule = el("dailyRoutine");
     const adjustment = el("dailyRoutineAdjust");
     const wakeField = el("dailyWakeToday");
+    const customAnchors = el("onboardingCustomAnchors");
+    const addAnchor = el("onboardingAddAnchor");
     let step = 0, editing = false, initialized = false, returnFocus;
 
     routineFields.innerHTML = activities.map(({ id, label, time, after }) =>
@@ -176,6 +177,8 @@ window.DearMeOnboarding = (() => {
       const setup = api.setup();
       if (firstRun) document.documentElement.setAttribute("data-setup-needed", "");
       form.reset();
+      customAnchors.replaceChildren();
+      addCustomAnchor();
       roles.hidden = editing;
       el("onboardingInvite").hidden = editing;
       el("onboardingRestore").hidden = editing;
@@ -214,9 +217,32 @@ window.DearMeOnboarding = (() => {
 
     function selectedAnchors() {
       const chosen = anchors.filter(({ id }) => el("onboardingAnchors").querySelector(`[value="${id}"]`).checked);
-      const title = field("customAnchor").value.trim().replace(/\s+/g, " ");
-      if (title) chosen.push({ title, icon: "i-sparkles" });
+      for (const input of customAnchors.querySelectorAll("input")) {
+        const title = input.value.trim().replace(/\s+/g, " ");
+        if (title) chosen.push({ title, icon: "i-sparkles" });
+      }
       return chosen;
+    }
+
+    function refreshAnchorRows() {
+      const rows = Array.from(customAnchors.children);
+      rows.forEach((row, index) => {
+        const label = "Custom anchor " + (index + 1);
+        row.querySelector("label span").textContent = label;
+        const remove = row.querySelector("button");
+        remove.hidden = rows.length === 1;
+        remove.setAttribute("aria-label", "Remove " + label.toLowerCase());
+      });
+      addAnchor.disabled = rows.length >= api.maxAnchors;
+    }
+
+    function addCustomAnchor(focus = false) {
+      if (customAnchors.children.length >= api.maxAnchors) return;
+      const row = el("onboardingAnchorRow").content.cloneNode(true);
+      const input = row.querySelector("input");
+      customAnchors.append(row);
+      refreshAnchorRows();
+      if (focus) input.focus();
     }
 
     function validateRoutine() {
@@ -229,24 +255,15 @@ window.DearMeOnboarding = (() => {
       return true;
     }
 
-    function renderRoutine() {
+    function renderRoutineControls() {
       const setup = api.setup();
       const today = api.today();
       const items = scheduled(setup, today, new Date().getDay());
-      schedule.hidden = !items.length;
-      if (!items.length) return;
+      el("dailyRoutineEdit").hidden = !items.length;
       const wake = items.find((item) => item.id === "wake");
       adjustment.hidden = !wake;
       if (wake && document.activeElement !== wakeField) wakeField.value = wake.time;
-      el("dailyWakeReset").hidden = setup.override?.date !== today;
-      const completed = setup.completed[today] || [];
-      const list = el("dailyRoutineList");
-      const activeId = document.activeElement?.dataset.routineTick;
-      list.innerHTML = items.map(({ id, icon: glyph, label, time }) =>
-        `<li><button class="routine-tick" type="button" data-routine-tick="${id}" aria-pressed="${completed.includes(id)}">
-          <time datetime="${time}">${api.clock(time)}</time>${icon(glyph)}<span>${label}</span><span class="routine-check">${icon("i-check")}</span>
-        </button></li>`).join("");
-      if (activeId) list.querySelector(`[data-routine-tick="${activeId}"]`)?.focus({ preventScroll: true });
+      el("dailyWakeReset").hidden = setup?.override?.date !== today;
     }
 
     function init() {
@@ -256,6 +273,16 @@ window.DearMeOnboarding = (() => {
       el("dailyRoutineEdit").addEventListener("click", () => { open(false); go(1); });
       el("onboardingBack").addEventListener("click", () => go(step - 1));
       el("onboardingCancel").addEventListener("click", close);
+      addAnchor.addEventListener("click", () => addCustomAnchor(true));
+      customAnchors.addEventListener("click", (event) => {
+        const remove = event.target.closest("[data-remove-setup-anchor]");
+        if (!remove || customAnchors.children.length <= 1) return;
+        const row = remove.closest(".setup-custom-anchor");
+        const nextRow = row.nextElementSibling || row.previousElementSibling;
+        row.remove();
+        refreshAnchorRows();
+        nextRow.querySelector("input").focus();
+      });
       dialog.addEventListener("cancel", (event) => { event.preventDefault(); if (editing) close(); });
       dialog.addEventListener("keydown", (event) => event.stopPropagation());
       roles.addEventListener("change", refreshRole);
@@ -299,10 +326,6 @@ window.DearMeOnboarding = (() => {
         }
         showIssue(el("backupStatus").textContent);
       });
-      schedule.addEventListener("click", (event) => {
-        const button = event.target.closest("[data-routine-tick]");
-        if (button) api.tick(button.dataset.routineTick);
-      });
       adjustment.addEventListener("submit", (event) => {
         event.preventDefault();
         if (validTime(wakeField.value)) api.adjust(wakeField.value);
@@ -310,7 +333,7 @@ window.DearMeOnboarding = (() => {
       el("dailyWakeReset").addEventListener("click", () => api.adjust(""));
       if (!api.setup()) open(true);
       else document.documentElement.removeAttribute("data-setup-needed");
-      renderRoutine();
+      renderRoutineControls();
     }
 
     function openRestoredProfile() {
@@ -320,8 +343,8 @@ window.DearMeOnboarding = (() => {
       showIssue("Backup restored. Choose the profile you’ll use here.");
     }
 
-    return { init, renderRoutine, get open() { return dialog.open; } };
+    return { init, renderRoutineControls, get open() { return dialog.open; } };
   }
 
-  return { create, sanitize, isProfile, profiles, activities };
+  return { create, sanitize, scheduled, isProfile, profiles };
 })();
