@@ -1,0 +1,64 @@
+.movement-card { gap: 9px; align-items: stretch; }
+.movement-open { display: grid; gap: 8px; width: 100%; text-align: left; color: var(--ink); }
+#moveTitle { font: var(--display-weight) 23px/1.1 var(--display); }
+.movement-scene { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
+.movement-scene svg { display: block; width: 100%; height: auto; }
+.movement-progress { color: var(--ink-2); font: 500 13px var(--font-time); }
+.movement-scene { --sky-top: #9fb3cf; --sky-bottom: #f0d8bd; --sun-color: #fff0bf; }
+.movement-scene[data-light="morning"] { --sky-top: #b4b8e2; --sky-bottom: #ffe0c2; }
+.movement-scene[data-light="evening"] { --sky-top: #7e739c; --sky-bottom: #f6b995; }
+.movement-scene[data-light="night"] { --sky-top: #202c51; --sky-bottom: #6575a0; --sun-color: #f7edce; }
+.movement-sky-top { stop-color: var(--sky-top); }
+.movement-sky-bottom { stop-color: var(--sky-bottom); }
+.movement-sun { fill: var(--sun-color); opacity: .88; }
+.movement-stars { opacity: 0; }
+[data-light="night"] .movement-stars { opacity: .9; }
+.movement-tree { transform-origin: center bottom; transform-box: fill-box; animation: movement-sway 4s ease-in-out alternate infinite; }
+.movement-flower { transform-origin: center bottom; transform-box: fill-box; animation: movement-bloom 3s var(--flower-delay) ease-in-out alternate infinite; }
+.movement-butterfly { animation: movement-flight 7s ease-in-out infinite alternate; }
+@keyframes movement-sway { from { rotate: -3deg; } to { rotate: 3deg; } }
+@keyframes movement-bloom { from { scale: .72; } to { scale: 1; } }
+@keyframes movement-flight { from { translate: -12px 7px; } to { translate: 29px -15px; } }
+body[data-page="movement"] #main > [data-page]:not([data-page="movement"]) { display: none; }
+.content > #movementPage { grid-column: 1 / -1; min-width: 0; }
+#movementPage { color: var(--ink); }
+.movement-anchor-label { display: grid; gap: 4px; margin-top: 12px; font-size: 12px; }
+.movement-page-content { max-width: 1060px; margin: 0 auto; padding: clamp(14px, 4vw, 37px); }
+.movement-page-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.movement-page-head h1 { font: var(--display-weight) clamp(28px, 5vw, 48px)/1 var(--display); }
+.movement-page-head label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+#movementBigScene svg { height: clamp(165px, 34vw, 335px); }
+#movementPageProgress { margin: 8px 0 16px; }
+.movement-panels { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.movement-panel { min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); padding: 14px; }
+.movement-panel h2 { margin: 0 0 9px; font: var(--display-weight) 23px/1.1 var(--display); }
+.movement-panel p { color: var(--ink-2); font-size: 13px; }
+.movement-panel p:empty { display: none; }
+.movement-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; margin-bottom: 8px; }
+.movement-fields label { display: grid; gap: 4px; min-width: 0; color: var(--ink-2); font-size: 12px; }
+.movement-note { grid-column: 1 / -1; }
+.movement-inline { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+#movementPage :is(input, select) { min-width: 0; padding: 6px 8px; min-height: 35px; background: var(--field-bg); color: var(--ink); border-radius: 6px; border: 1px solid var(--field-border); font: inherit; }
+#movementPhrase { flex: 1 1 180px; }
+#movementElapsed { display: block; font: 500 29px var(--font-time); margin-bottom: 9px; }
+#movementGoalsForm { margin-top: 18px; }
+.movement-trend { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 5px; }
+.movement-trend > div { display: grid; grid-template-rows: auto 58px auto; align-items: end; justify-items: center; font-size: 10px; }
+.movement-trend i { width: 75%; height: max(2px,var(--bar)); border-radius: 3px; background: var(--accent); }
+.movement-heatmap { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; margin-bottom: 8px; }
+.movement-month-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.movement-month-head h2 { margin: 0; }
+.movement-heatmap [data-level] { text-align: center; font-size: 11px; padding: 3px; border-radius: 3px; background: var(--surface-2); }
+.movement-heatmap [data-level="1"] { background: var(--accent-tint); }
+.movement-heatmap [data-level="2"] { background: var(--accent-soft); }
+.movement-heatmap [data-level="3"], .movement-heatmap [data-level="4"] { background: var(--accent-strong); color: var(--accent-ink); }
+.movement-history-panel { margin-top: 12px; }
+.movement-history-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 5px; padding: 6px 0; border-top: 1px solid var(--line-soft); font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+  .movement-panels { grid-template-columns: minmax(0,1fr); }
+  #movementPage input, #movementPage select { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .movement-scene :is(.movement-tree,.movement-flower,.movement-butterfly) { animation: none; }
+}
+.gentle-motion .movement-scene :is(.movement-tree,.movement-flower,.movement-butterfly) { animation: none; }

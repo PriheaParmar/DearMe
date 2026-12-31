@@ -1,0 +1,1637 @@
+<!doctype html>
+<html lang="en" data-theme="poppy">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f8f6f2" />
+  <title>Dear Me — Today</title>
+  <meta name="application-version" content="1.0.0" />
+  <meta name="description" content="Dear Me — a quiet daily planner for two. Two views, one shared life." />
+  <link rel="icon" type="image/png" sizes="256x256" href="public/brand/favicon.png" />
+  <script>
+    // Apply the saved or linked view (and the sidebar rail preference) before
+    // first paint so there is no flash of the wrong theme.
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search).get('view');
+        var s = JSON.parse(localStorage.getItem('dearme-2027-v1') || '{}');
+        var v = q === 'poppy' || q === 'tany' ? q : (s.view === 'tany' ? 'tany' : 'poppy');
+        document.documentElement.setAttribute('data-theme', v);
+        if (s.reduceMotion) document.documentElement.classList.add('gentle-motion');
+        var rail = localStorage.getItem('dearme-2027-sidebar') === 'rail';
+        var w = window.innerWidth || document.documentElement.clientWidth;
+        if ((w > 760 && w <= 1180) || (rail && w > 760)) document.documentElement.classList.add('is-rail');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="today">
+  <a class="skip-link" href="#main">Skip to today</a>
+
+  <!-- Icon sprite -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <!-- Brand mark: "Sparkle period" (logo concept 02) -->
+      <linearGradient id="brand-grad-spark" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#9b78ee" />
+        <stop offset=".46" stop-color="#c78ae6" />
+        <stop offset="1" stop-color="#ffb590" />
+      </linearGradient>
+    </defs>
+    <symbol id="i-spark-grad" viewBox="0 0 100 100"><path d="M50 4C54.5 31 69 45.5 96 50C69 54.5 54.5 69 50 96C45.5 69 31 54.5 4 50C31 45.5 45.5 31 50 4Z" fill="url(#brand-grad-spark)"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 1.8c.8 5.7 4.5 9.4 10.2 10.2-5.7.8-9.4 4.5-10.2 10.2C11.2 16.5 7.5 12.8 1.8 12 7.5 11.2 11.2 7.5 12 1.8Z"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9L11 3Z"/><path d="M19 14l.9 2.4L22 17.3l-2.1.9L19 20.5l-.9-2.3-2.1-.9 2.1-.9L19 14Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.1 5.1 0 0 0-7.2 0L12 6.2l-1.6-1.6a5.1 5.1 0 0 0-7.2 7.2l1.6 1.6L12 20.6l7.2-7.2 1.6-1.6a5.1 5.1 0 0 0 0-7.2Z"/></symbol>
+    <symbol id="i-heart-fill" viewBox="0 0 24 24"><path d="M20.8 4.6a5.1 5.1 0 0 0-7.2 0L12 6.2l-1.6-1.6a5.1 5.1 0 0 0-7.2 7.2l1.6 1.6L12 20.6l7.2-7.2 1.6-1.6a5.1 5.1 0 0 0 0-7.2Z"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h6M14 18h6"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="12" cy="18" r="2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10.3 21a2 2 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 6.8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 4h12l-2.5 4L18 12H6"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="M5 19L16 8M14 4l1 2.4L17.5 7 15 8 14 10.5 13 8l-2.5-1L13 6.4ZM19 13l.7 1.6 1.8.7-1.8.8L19 18l-.7-1.9-1.8-.8 1.8-.7ZM6.5 6l.6 1.4L8.5 8l-1.4.6L6.5 10l-.6-1.4L4.5 8l1.4-.6Z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 20h18.4ZM12 10v4.5M12 17.4v.2"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6Z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+    <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.25" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.25" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.25" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.25" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18v3"/><path d="M3 7.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2H5.5A2.5 2.5 0 0 1 3 7.5Z"/><path d="M16.5 14.5h.01"/></symbol>
+    <symbol id="i-coffee" viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2.5 5.5A2.5 2.5 0 0 1 5 3h4.5A3 3 0 0 1 12 7.8V20a3 3 0 0 0-2.5-1.2H5A2.5 2.5 0 0 1 2.5 16.3Z"/><path d="M21.5 5.5A2.5 2.5 0 0 0 19 3h-4.5A3 3 0 0 0 12 7.8V20a3 3 0 0 1 2.5-1.2H19a2.5 2.5 0 0 0 2.5-2.5Z"/></symbol>
+    <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 2.7S5.5 9.3 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.3 12 2.7 12 2.7Z"/></symbol>
+    <symbol id="i-care-water" viewBox="0 0 24 24">
+      <path d="M12 2.8c-1.9 2.8-6.1 7.2-6.1 11.6a6.1 6.1 0 0 0 12.2 0c0-4.4-4.2-8.8-6.1-11.6Z" fill="currentColor" fill-opacity=".23"/>
+      <path d="M8.9 14.8c.1 1.5.8 2.5 2.2 3" fill="none"/>
+    </symbol>
+    <symbol id="i-care-sleep" viewBox="0 0 24 24">
+      <path d="M20.2 15.2A8.6 8.6 0 0 1 9 4.1a8.7 8.7 0 1 0 11.2 11.1Z" fill="currentColor" fill-opacity=".23"/>
+      <path d="M17.3 3.3v5.2m-2.6-2.6h5.2m.4 4.8h1.2" fill="none"/>
+    </symbol>
+    <symbol id="i-care-mood" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.7" fill="currentColor" fill-opacity=".19"/>
+      <path d="M8.2 14c1.5 2.3 6.1 2.3 7.6 0M9.1 9.5v.5m5.8-.5v.5" fill="none"/>
+    </symbol>
+    <symbol id="i-care-protein" viewBox="0 0 24 24">
+      <path d="M5.3 3.8v6.1a2.5 2.5 0 0 0 5 0V3.8M7.8 3.8v17" fill="none"/>
+      <path d="M18.7 3.7c-3 .6-4.6 3.4-4.6 7.9v2.7h4.6V3.7Zm0 10.6v6.5" fill="currentColor" fill-opacity=".2"/>
+    </symbol>
+    <symbol id="i-phone-off" viewBox="0 0 24 24"><path d="M10.1 13.9a14 14 0 0 0 3.7 2.6l1.2-2.1 3.9 1.3v2.2a2 2 0 0 1-2.2 2A16 16 0 0 1 4.1 7.3 2 2 0 0 1 6.1 5.1h2.2l1.3 3.9-2.1 1.2"/><path d="M2 2l20 20"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 4c-9 0-15 4.5-15 11 0 2.5 2 4.5 4.5 4.5C16 19.5 20 13 20 4Z"/><path d="M4 21c3-5 7-8 12-10"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20l-1.8-3H3.8Z"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6Z"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M7.5 12.5a5 5 0 0 1 9 0"/><path d="M12 12.5l2.2 2.6"/><circle cx="12" cy="12.5" r="1"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.7 8.7 0 0 1 9.8 3.5a8.8 8.8 0 1 0 10.7 10.7Z"/></symbol>
+    <symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".8" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".8" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".8" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".8" fill="currentColor" stroke="none"/><path d="M12 2a10 10 0 0 0 0 20 1.7 1.7 0 0 0 1.2-2.9 1.7 1.7 0 0 1 1.2-2.9H17a5 5 0 0 0 5-5C22 5.8 17.5 2 12 2Z"/></symbol>
+    <symbol id="i-pot" viewBox="0 0 24 24"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Z"/><path d="M2 10h20M8 6c0-1 1-1.2 1-2.2M12 6c0-1 1-1.2 1-2.2M16 6c0-1 1-1.2 1-2.2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M9.5 6C6 7 4 9.8 4 13.6V18h5.5v-5.5H6.8c.2-1.7 1.2-3 3-3.7ZM19.5 6C16 7 14 9.8 14 13.6V18h5.5v-5.5h-2.7c.2-1.7 1.2-3 3-3.7Z"/></symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24"><rect x="2.6" y="8" width="18.8" height="8" rx="4" transform="rotate(-40 12 12)"/><path d="M8.6 15.4l6.8-6.8"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="Dear Me sidebar">
+      <div class="sidebar-scroll">
+      <div class="sidebar-top">
+        <a class="brand" href="#/today" data-page="today" aria-label="Dear Me — back to today">
+          <span class="brand-compact" aria-hidden="true">
+            <svg class="brand-compact-spark" viewBox="0 0 100 100"><use href="#i-spark-grad"></use></svg>
+          </span>
+          <span class="brand-text" aria-hidden="true">
+            <span class="brand-name">
+              <span class="brand-word">Dear Me</span>
+              <svg class="brand-spark" viewBox="0 0 100 100"><use href="#i-spark-grad"></use></svg>
+            </span>
+            <svg class="brand-swash" viewBox="0 0 120 9" preserveAspectRatio="none">
+              <path d="M2 6C 17 2.2 30 8 48 4.6C 64 1.6 80 6.6 96 4.2C 105 2.8 113 3.6 118 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path d="M84 7.4C 93 6.7 102 6.7 109 7.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".6"/>
+            </svg>
+          </span>
+        </a>
+        <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+          <svg class="ico"><use href="#i-panel"></use></svg>
+        </button>
+      </div>
+
+      <nav class="nav" aria-label="Pages">
+        <span class="nav-indicator" aria-hidden="true"></span>
+        <p class="nav-label">Planning</p>
+        <a class="nav-item is-active" href="#/today" data-page="today" title="Today" aria-current="page">
+          <svg class="ico"><use href="#i-sun"></use></svg>
+          <span class="nav-text">Today</span>
+          <span class="nav-badge" id="navDone">0/0</span>
+        </a>
+        <a class="nav-item" href="#/planner" data-page="planner" title="Planner">
+          <svg class="ico"><use href="#i-calendar"></use></svg>
+          <span class="nav-text">Planner</span>
+        </a>
+        <p class="nav-label">Care &amp; habits</p>
+        <a class="nav-item" href="#/care" data-page="care" title="Everyday care">
+          <svg class="ico"><use href="#i-heart"></use></svg>
+          <span class="nav-text">Everyday care</span>
+        </a>
+        <p class="nav-label">Together</p>
+        <a class="nav-item" href="#/money" data-page="money" title="Money">
+          <svg class="ico"><use href="#i-wallet"></use></svg>
+          <span class="nav-text">Money</span>
+        </a>
+        <a class="nav-item" href="#/notes" data-page="notes" title="Little notes">
+          <svg class="ico"><use href="#i-mail"></use></svg>
+          <span class="nav-text">Little notes</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-fill">
+        <div class="promise">
+          <p class="promise-text">“Leave the phones in the kitchen tonight.”</p>
+          <div class="promise-foot">
+            <span class="avatar-stack avatar-stack-sm">
+              <img src="public/art/avatar-poppy.jpg" alt="" />
+              <img src="public/art/avatar-tany.jpg" alt="" />
+            </span>
+            <span>Poppy &amp; Tany</span>
+          </div>
+        </div>
+      </div>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button class="nav-item nav-settings" type="button" data-action="settings" title="Make it yours">
+          <svg class="ico"><use href="#i-sliders"></use></svg>
+          <span class="nav-text">Make it yours</span>
+          <svg class="ico nav-arrow"><use href="#i-chevron-right"></use></svg>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-wrap" id="top">
+      <header class="topbar">
+        <div class="topbar-date">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span class="topbar-day"></span>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="search-btn" type="button" data-action="search" aria-label="Search your day">
+            <svg class="ico"><use href="#i-search"></use></svg>
+            <span class="search-placeholder">Search your day…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+
+          <div class="persona-switch" role="tablist" aria-label="Choose whose view to open">
+            <button class="persona-btn is-active" type="button" role="tab" aria-selected="true" data-persona="poppy">
+              <img src="public/art/avatar-poppy.jpg" alt="" />
+              <span>Poppy</span>
+            </button>
+            <button class="persona-btn" type="button" role="tab" aria-selected="false" data-persona="tany">
+              <img src="public/art/avatar-tany.jpg" alt="" />
+              <span>Tany</span>
+            </button>
+          </div>
+
+          <div class="bell-wrap">
+            <button class="icon-btn" type="button" data-action="notifications" aria-label="Notifications" aria-expanded="false">
+              <svg class="ico"><use href="#i-bell"></use></svg>
+              <span class="bell-dot" id="bellDot" aria-hidden="true"></span>
+            </button>
+            <div class="popover" id="notifPopover" hidden>
+              <div class="popover-head">
+                <strong class="popover-title">Notifications</strong>
+                <button class="link-btn" type="button" data-action="read-all">Mark all read</button>
+              </div>
+              <ul class="notif-list" id="notificationList"><li>No notifications yet.</li></ul>
+            </div>
+          </div>
+
+          <button class="profile-btn" type="button" data-action="settings" aria-label="Open settings">
+            <img id="profileAvatar" src="public/art/avatar-poppy.jpg" alt="" />
+            <span class="profile-status" aria-hidden="true"></span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content" id="main">
+        <p id="storageStatus" class="form-error" role="alert" hidden style="grid-column: 1 / -1"></p>
+        <!-- Editorial greeting — compact -->
+        <section class="hero hero-compact" data-page="today" aria-labelledby="heroTitle">
+          <div class="hero-copy-col">
+            <h1 class="hero-title" id="heroTitle">Good morning, <em id="heroName">Poppy.</em></h1>
+          </div>
+
+          <div class="hero-art">
+            <span class="stage-glow" aria-hidden="true"></span>
+            <span class="stage-arch" aria-hidden="true"></span>
+            <img class="char char-main" id="heroMain" src="public/art/poppy-twirl.png" alt="" role="button" tabindex="0" aria-label="Poppy — tap for another pose" title="Change pose" />
+            <span class="pose-count" id="poseCount" aria-hidden="true"></span>
+          </div>
+
+          <div class="hero-brief hero-meta">
+            <div class="hero-progress" id="todayProgress" role="img" aria-label="0 of 0 plans kept today">
+              <span class="hp-figure"><strong id="progressDone">0</strong><span class="progress-slash">/</span><span id="progressTotal">0</span></span>
+              <span class="hp-copy">
+                <span class="brief-label">plans kept</span>
+                <span class="progress-left" id="progressLeft">Nothing planned yet.</span>
+              </span>
+              <span class="progress-rule hp-rule"><span class="progress-fill" id="progressFill"></span></span>
+            </div>
+            <button class="next-card" type="button" id="nextCard" aria-label="Nothing planned yet — add your first plan">
+              <span class="next-top">
+                <span class="next-kicker" id="nextKicker">No plans yet</span>
+                <span class="next-time" id="nextTime">Today</span>
+              </span>
+              <strong id="nextTitle">Nothing planned yet</strong>
+              <span class="next-go"><svg class="ico"><use href="#i-arrow-right"></use></svg></span>
+            </button>
+            <button class="hero-add" type="button" id="heroPrimary" aria-label="Add a plan">
+              <svg class="ico"><use href="#i-plus"></use></svg>
+              <span id="heroPrimaryLabel">Add a plan</span>
+            </button>
+            <button class="hero-customize" type="button" id="dashCustomizeBtn" data-action="customize-today" aria-label="Customize Today dashboard" title="Customize Today dashboard">
+              <svg class="ico"><use href="#i-sliders"></use></svg>
+              <span>Customize</span>
+            </button>
+          </div>
+          <div class="today-stats" id="todayStats" aria-label="Today summary">
+            <a class="today-stat" href="#/planner" data-dash-stat="plans">
+              <span class="ts-label">Plans</span>
+              <strong class="ts-val" id="statPlansVal">0/0</strong>
+              <span class="ts-sub" id="statPlansSub">0%</span>
+            </a>
+            <button class="today-stat" type="button" data-dash-stat="anchors">
+              <span class="ts-label">Anchors</span>
+              <strong class="ts-val" id="statAnchorsVal">0/0</strong>
+              <span class="ts-sub" id="statAnchorsSub">kept</span>
+            </button>
+            <a class="today-stat" href="#/care" data-dash-stat="care">
+              <span class="ts-label">Care</span>
+              <strong class="ts-val" id="statCareVal">0/6</strong>
+              <span class="ts-sub" id="statCareSub">logged</span>
+            </a>
+            <a class="today-stat" href="#/planner" data-dash-stat="focus">
+              <span class="ts-label">Focus</span>
+              <strong class="ts-val" id="statFocusVal">0m</strong>
+              <span class="ts-sub" id="statFocusSub">Open planner</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Reorderable & hideable Today dashboard widgets -->
+        <div class="today-widgets" id="todayWidgets" data-page="today">
+        <!-- B. Two-column daily planning: Today's rhythm (≈65%) + Little anchors (≈35%) -->
+        <div class="plan-grid" data-dash-widget="rhythm-anchors">
+        <section class="timeline-section" id="timeline" aria-labelledby="timelineTitle">
+          <header class="section-head timeline-head">
+            <div class="section-title-wrap">
+              <p class="eyebrow" id="timelineEyebrow">Poppy’s day</p>
+              <h2 id="timelineTitle">Today’s rhythm</h2>
+            </div>
+            <div class="timeline-tools">
+              <a class="dash-link" href="#/planner">Planner <svg class="ico"><use href="#i-arrow-right"></use></svg></a>
+            </div>
+          </header>
+          <div class="timeline" id="timelineList" aria-live="polite"></div>
+        </section>
+
+        <section class="anchors" id="rituals" aria-labelledby="ritualsTitle">
+          <header class="section-head">
+            <div class="section-title-wrap">
+              <p class="eyebrow" id="ritualsEyebrow">Poppy’s rituals</p>
+              <h2 id="ritualsTitle">Little anchors</h2>
+            </div>
+            <div class="inline-progress" id="ritualRing" role="img" aria-label="No anchors yet" data-done="0" data-total="0">
+              <span class="progress-count" id="ringCount">0/0</span>
+              <span class="progress-rule progress-rule-sm"><span class="progress-fill" id="ringFill"></span></span>
+            </div>
+          </header>
+          <ul class="check-list" id="ritualList"></ul>
+          <div class="add-slot" id="ritualAdd"></div>
+          <p class="list-foot" id="ritualFoot"></p>
+        </section>
+        </div>
+
+        <!-- Everyday care compact quick-log overview -->
+        <section class="today-dash-section today-care" id="todayCare" data-dash-widget="care" aria-labelledby="todayCareTitle">
+          <header class="today-sec-head">
+            <div>
+              <p class="eyebrow" id="todayCareEyebrow">Quick log</p>
+              <h2 id="todayCareTitle">Everyday care</h2>
+            </div>
+            <a class="dash-link" href="#/care">Open Care <svg class="ico"><use href="#i-arrow-right"></use></svg></a>
+          </header>
+          <div class="today-care-grid" id="todayCareGrid"></div>
+        </section>
+
+        <!-- Upcoming plans & reminders -->
+        <section class="today-dash-section today-upcoming" id="todayUpcoming" data-dash-widget="upcoming" aria-labelledby="todayUpcomingTitle">
+          <header class="today-sec-head">
+            <div>
+              <p class="eyebrow">Ahead</p>
+              <h2 id="todayUpcomingTitle">Upcoming &amp; reminders</h2>
+            </div>
+            <a class="dash-link" href="#/planner">Open Planner <svg class="ico"><use href="#i-arrow-right"></use></svg></a>
+          </header>
+          <div class="today-upcoming-grid">
+            <div class="today-panel">
+              <div class="today-panel-head">
+                <h3>Upcoming plans</h3>
+                <span class="today-panel-meta" id="todayUpcomingCount"></span>
+              </div>
+              <div class="today-mini-list" id="todayUpcomingList"></div>
+            </div>
+            <div class="today-panel">
+              <div class="today-panel-head">
+                <h3>Reminders</h3>
+                <span class="today-panel-meta" id="todayReminderCount"></span>
+              </div>
+              <div class="today-mini-list" id="todayRemindersList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Shared together: Together plans, Money, Little notes -->
+        <section class="today-dash-section today-shared" id="todayShared" data-dash-widget="shared" aria-labelledby="todaySharedTitle">
+          <header class="today-sec-head">
+            <div>
+              <p class="eyebrow">Poppy &amp; Tany</p>
+              <h2 id="todaySharedTitle">Shared together</h2>
+            </div>
+          </header>
+          <div class="today-shared-grid">
+            <a class="today-shared-card" href="#/planner" id="todaySharedPlansCard">
+              <div class="tsc-head">
+                <span class="tsc-title"><svg class="ico"><use href="#i-heart-fill"></use></svg>Together plans</span>
+                <span class="tsc-meta" id="todayTogetherCount">0</span>
+              </div>
+              <div class="tsc-body" id="todayTogetherBody"></div>
+            </a>
+            <a class="today-shared-card" href="#/money" id="todaySharedMoneyCard">
+              <div class="tsc-head">
+                <span class="tsc-title"><svg class="ico"><use href="#i-wallet"></use></svg>Money</span>
+                <span class="tsc-meta" id="todayMoneyMonth"></span>
+              </div>
+              <div class="tsc-body" id="todayMoneyBody"></div>
+            </a>
+            <a class="today-shared-card" href="#/notes" id="todaySharedNotesCard">
+              <div class="tsc-head">
+                <span class="tsc-title"><svg class="ico"><use href="#i-mail"></use></svg>Little notes</span>
+                <span class="tsc-meta" id="todayNoteFrom"></span>
+              </div>
+              <div class="tsc-body" id="todayNoteBody"></div>
+            </a>
+          </div>
+        </section>
+        </div>
+
+        <!-- C. Everyday care — interactive, personalised wellness widgets -->
+        <section class="wellness-section" id="wellness" data-page="care" aria-labelledby="wellnessTitle">
+          <header class="section-head wellness-head">
+            <div class="section-title-wrap">
+              <p class="eyebrow" id="wellnessEyebrow">Poppy’s body &amp; being</p>
+              <h2 id="wellnessTitle">Everyday care</h2>
+            </div>
+            <div class="wellness-tools">
+              
+              <button class="btn btn-secondary btn-small care-customize-btn" type="button" data-action="customize-care" id="careCustomizeBtn">
+                <svg class="ico"><use href="#i-sliders"></use></svg>
+                <span>Make Everyday Care yours</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="well-shared" id="wellShared" hidden></div>
+
+          <div class="wellness-grid" id="wellnessGrid">
+
+            <!-- Water -->
+            <article class="well-card well-vessel well-water" data-well="water" data-size="normal" aria-labelledby="waterTitle">
+              <header class="well-card-head">
+                <div class="well-title">
+                  <span class="well-icon well-icon-water"><svg class="ico" aria-hidden="true"><use href="#i-care-water"></use></svg></span>
+                  <div><h3 id="waterTitle">Water</h3></div>
+                </div>
+                <div class="well-head-tools">
+                  <span class="well-pct" id="waterPct">0%</span>
+                  <button class="well-grip" type="button" data-care-drag aria-label="Drag Water to rearrange" title="Drag to rearrange"><svg class="ico"><use href="#i-grip"></use></svg></button>
+                </div>
+              </header>
+              <div class="well-stage water-stage">
+                <div class="water-tilt-wrap" id="waterTilt">
+                  <button class="glass-btn" id="waterGlass" type="button" data-well-add="250" aria-label="Add a glass of water, 250 millilitres" title="Tap for a glass (+250 ml)">
+                    <svg class="well-svg glass-svg" viewBox="0 0 140 200" aria-hidden="true" focusable="false">
+                      <defs>
+                        <linearGradient id="wellGlassEdge" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop stop-color="#8593a7"/>
+                          <stop offset=".25" stop-color="#f0f7ff"/>
+                          <stop offset=".57" stop-color="#aeb9ca"/>
+                          <stop offset=".88" stop-color="#f4faff"/>
+                          <stop offset="1" stop-color="#76869d"/>
+                        </linearGradient>
+                        <clipPath id="wellGlassClip"><path d="M25 26 L115 26 L107.5 171 Q106.5 180 95 180 L45 180 Q33.5 180 32.5 171 Z"/></clipPath>
+                        <clipPath id="wellWaterClip"><rect x="14" y="2" width="112" height="156"/></clipPath>
+                        <linearGradient id="wellWaterGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0" style="stop-color:var(--well-water-3)"/>
+                          <stop offset=".14" style="stop-color:var(--well-water-1)"/>
+                          <stop offset=".58" style="stop-color:var(--well-water-1)"/>
+                          <stop offset="1" style="stop-color:var(--well-water-2)"/>
+                        </linearGradient>
+                        <linearGradient id="wellWaterSide" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0" stop-color="#0c4a80" stop-opacity=".3"/>
+                          <stop offset=".1" stop-color="#0c4a80" stop-opacity="0"/>
+                          <stop offset=".28" stop-color="#fff" stop-opacity=".16"/>
+                          <stop offset=".52" stop-color="#fff" stop-opacity="0"/>
+                          <stop offset=".84" stop-color="#fff" stop-opacity=".04"/>
+                          <stop offset="1" stop-color="#0c4a80" stop-opacity=".34"/>
+                        </linearGradient>
+                        <radialGradient id="wellCaustic" cx=".5" cy=".5" r=".5">
+                          <stop offset="0" stop-color="#fff" stop-opacity=".62"/>
+                          <stop offset=".5" style="stop-color:var(--well-water-3); stop-opacity:.34"/>
+                          <stop offset="1" style="stop-color:var(--well-water-3); stop-opacity:0"/>
+                        </radialGradient>
+                        <linearGradient id="wellGlassSheen" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0" stop-color="#fff" stop-opacity=".5"/>
+                          <stop offset=".07" stop-color="#fff" stop-opacity=".16"/>
+                          <stop offset=".2" stop-color="#fff" stop-opacity="0"/>
+                          <stop offset=".72" stop-color="#fff" stop-opacity="0"/>
+                          <stop offset=".86" stop-color="#fff" stop-opacity=".07"/>
+                          <stop offset=".95" stop-color="#fff" stop-opacity=".2"/>
+                          <stop offset="1" stop-color="#fff" stop-opacity=".46"/>
+                        </linearGradient>
+                        <linearGradient id="wellGlassTint" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+                          <stop offset=".22" stop-color="#fff" stop-opacity=".03"/>
+                          <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+                        </linearGradient>
+                        <linearGradient id="wellGlassBase" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+                          <stop offset=".55" stop-color="#fff" stop-opacity=".1"/>
+                          <stop offset="1" stop-color="#fff" stop-opacity=".34"/>
+                        </linearGradient>
+                        <linearGradient id="wellGlassWindow" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0" stop-color="#fff" stop-opacity=".36"/>
+                          <stop offset="1" stop-color="#fff" stop-opacity=".02"/>
+                        </linearGradient>
+                      </defs>
+                      <ellipse class="glass-shadow" cx="72" cy="188" rx="46" ry="7.4"/>
+                      <ellipse class="glass-shadow is-core" cx="70" cy="187.4" rx="29" ry="4"/>
+                      <g clip-path="url(#wellGlassClip)">
+                        <rect class="glass-empty" x="20" y="20" width="100" height="166"/>
+                        <rect x="20" y="20" width="100" height="166" fill="url(#wellGlassTint)"/>
+                        <g class="well-liquid glass-liquid" id="waterLiquid" style="transform: translateY(186px)">
+                          <rect x="14" y="0" width="112" height="160" fill="url(#wellWaterGrad)"/>
+                          <rect x="14" y="0" width="112" height="160" fill="url(#wellWaterSide)"/>
+                          <ellipse cx="71" cy="149" rx="25" ry="14" fill="url(#wellCaustic)"/>
+                          <ellipse class="glass-surface" cx="70" cy=".6" rx="42.6" ry="6.4"/>
+                          <path class="well-wave" d="M-140 1 Q-122.5 -3 -105 1 T-70 1 T-35 1 T0 1 T35 1 T70 1 T105 1 T140 1 T175 1 T210 1 T245 1 T280 1 L280 17 L-140 17 Z"/>
+                          <path class="glass-meniscus" d="M28 2 Q70 11.4 112 2"/>
+                          <g clip-path="url(#wellWaterClip)">
+                            <circle class="bubble b1" cx="48" cy="150" r="2.4"/>
+                            <circle class="bubble b2" cx="86" cy="128" r="1.7"/>
+                            <circle class="bubble b3" cx="64" cy="104" r="1.3"/>
+                            <circle class="bubble b4" cx="94" cy="88" r="1.1"/>
+                            <circle class="bubble b5" cx="54" cy="76" r="1.5"/>
+                            <circle class="bubble b6" cx="76" cy="54" r="1"/>
+                          </g>
+                        </g>
+                        <rect x="20" y="20" width="100" height="166" fill="url(#wellGlassSheen)"/>
+                        <path class="glass-window" d="M37 30 L51 30 L43 112 L34 112 Z"/>
+                        <path class="glass-window is-thin" d="M56 30 L61 30 L54 88 L50 88 Z"/>
+                        <rect x="20" y="171" width="100" height="11" fill="url(#wellGlassBase)"/>
+                      </g>
+                      <path class="glass-outline" d="M25 26 L32.5 171 Q33.5 180 45 180 L95 180 Q106.5 180 107.5 171 L115 26"/>
+                      <path class="glass-edge-light" d="M27.4 31.5 L34.4 168"/>
+                      <path class="glass-edge-light is-right" d="M112.6 31.5 L105.6 168"/>
+                      <ellipse class="glass-rim" cx="70" cy="26" rx="45" ry="7.5"/>
+                      <ellipse class="glass-rim-inner" cx="70" cy="27.3" rx="41.5" ry="5.4"/>
+                      <path class="glass-rim-glint" d="M29.2 22.8 A45 7.5 0 0 1 66.1 18.5"/>
+                      <path class="glass-rim-glint is-front" d="M54.6 33.05 A45 7.5 0 0 0 85.4 33.05"/>
+                      <ellipse class="glass-base" cx="70" cy="180" rx="31.5" ry="3.4"/>
+                      <ellipse class="glass-base-inner" cx="70" cy="177.2" rx="27.5" ry="2.4"/>
+                      <path class="glass-glint" d="M36.4 40 L42 158"/>
+                      <path class="glass-glint is-thin" d="M102.6 44 L98.2 140"/>
+                      <path class="glass-tick" d="M94 60h8M97 72h5M94 84h7M97 96h4M95 108h6M97 120h4M96 132h5M98 144h3"/>
+                      <path id="waterPour" class="glass-pour" d="M69 2Q72 13 70 26T70 55"/>
+                    </svg>
+                    <span class="water-ripple" id="waterRipple" aria-hidden="true"></span>
+                    <span class="water-sheen" aria-hidden="true"></span>
+                  </button>
+                </div>
+                <div class="vessel-readout">
+                  <p class="well-figure"><strong id="waterValue">0</strong><span class="well-goal" id="waterGoalLabel">/ 2,000 ml</span></p>
+                  <p class="well-status" id="waterStatus"></p>
+                  <div class="well-quick water-quick">
+                    <button class="chip-btn" type="button" data-well-add="100">+100 ml</button>
+                    <button class="chip-btn" type="button" data-well-add="250">+250 ml</button>
+                    <button class="chip-btn" type="button" data-well-add="500">+500 ml</button>
+                  </div>
+                  <form class="well-form" id="waterForm" data-well-form="water" novalidate>
+                    <label class="well-entry" id="waterEntry">
+                      <span class="sr-only">Custom water amount in millilitres</span>
+                      <input id="waterInput" name="amount" type="number" inputmode="numeric" min="1" max="3000" step="50" placeholder="Custom ml" autocomplete="off" />
+                      <span class="well-entry-unit">ml</span>
+                    </label>
+                    <button class="btn btn-secondary btn-small" type="submit">Add</button>
+                  </form>
+                  <p class="well-error" id="waterError" hidden></p>
+                </div>
+              </div>
+              <footer class="well-foot">
+                <span id="waterFoot">No entries yet.</span>
+                <button class="link-btn well-reset" id="waterReset" type="button" data-well-reset="water" hidden>Reset</button>
+              </footer>
+              <details class="well-log">
+                <summary><span>Water history</span><span class="well-log-count" id="waterLogCount">0 entries</span></summary>
+                <ul class="well-log-list" id="waterLog"></ul>
+              </details>
+            </article>
+
+            <!-- Protein & body -->
+            <article class="well-card well-vessel well-protein" data-well="protein" data-size="normal" aria-labelledby="proteinTitle">
+              <header class="well-card-head">
+                <div class="well-title">
+                  <span class="well-icon well-icon-protein"><svg class="ico" aria-hidden="true"><use href="#i-care-protein"></use></svg></span>
+                  <div><p class="eyebrow" id="proteinEyebrow">Protein</p><h3 id="proteinTitle">Poppy’s body</h3></div>
+                </div>
+                <div class="well-head-tools">
+                  <span class="well-pct" id="proteinPct">0%</span>
+                  <button class="well-grip" type="button" data-care-drag aria-label="Drag Protein to rearrange" title="Drag to rearrange"><svg class="ico"><use href="#i-grip"></use></svg></button>
+                </div>
+              </header>
+              <div class="well-stage">
+                <div class="body-wrap">
+                  <div class="body-figure" id="proteinBody" role="img" style="--fill: 0" aria-label="Poppy’s protein body, 0 of 90 grams">
+                    <img class="body-img body-ghost body-art" src="public/art/poppy-protein.webp" alt="" draggable="false" />
+                    <span class="body-fill">
+                      <img class="body-img body-color body-art" src="public/art/poppy-protein.webp" alt="" draggable="false" />
+                    </span>
+                    <span class="body-particles" id="proteinParticles" aria-hidden="true"></span>
+                    <span class="body-bloom" aria-hidden="true"></span>
+                  </div>
+                </div>
+                <div class="vessel-readout">
+                  <p class="well-figure"><strong id="proteinValue">0</strong><span class="well-goal" id="proteinGoalLabel">/ 90 g</span></p>
+                  <div class="metric-tabs" id="proteinMetrics" role="tablist" aria-label="Nutrient shown on the figure">
+                    <button class="metric-tab is-on" type="button" role="tab" data-protein-metric="protein" aria-selected="true">Protein</button>
+                    <button class="metric-tab" type="button" role="tab" data-protein-metric="hydration" aria-selected="false">Hydration</button>
+                    <button class="metric-tab" type="button" role="tab" data-protein-metric="fibre" aria-selected="false" hidden>Fibre</button>
+                    <button class="metric-tab" type="button" role="tab" data-protein-metric="calcium" aria-selected="false" hidden>Calcium</button>
+                  </div>
+                  <p class="well-status" id="proteinStatus"></p>
+                  <div class="well-quick" id="proteinQuick">
+                    <button class="chip-btn" type="button" data-well-add="20">Snack <b>+20</b></button>
+                    <button class="chip-btn" type="button" data-well-add="30">Meal <b>+30</b></button>
+                  </div>
+                  <form class="well-form" id="proteinForm" data-well-form="protein" novalidate>
+                    <label class="well-entry" id="proteinEntry">
+                      <span class="sr-only">Custom amount</span>
+                      <input id="proteinInput" name="amount" type="number" inputmode="numeric" min="1" max="500" step="1" placeholder="Enter g" autocomplete="off" />
+                      <span class="well-entry-unit" id="proteinUnit">g</span>
+                    </label>
+                    <button class="btn btn-secondary btn-small" type="submit">Add</button>
+                  </form>
+                  <p class="well-error" id="proteinError" hidden></p>
+                </div>
+              </div>
+              <footer class="well-foot">
+                <span id="proteinFoot">No entries yet.</span>
+                <button class="link-btn well-reset" id="proteinReset" type="button" data-well-reset="protein" hidden>Reset</button>
+              </footer>
+              <details class="well-log">
+                <summary><span id="proteinLogTitle">Protein log</span><span class="well-log-count" id="proteinLogCount">0 entries</span></summary>
+                <ul class="well-log-list" id="proteinLog"></ul>
+              </details>
+            </article>
+
+            <!-- Sleep -->
+            <article class="well-card well-sleep" data-well="sleep" data-size="normal" data-sky="night" aria-labelledby="sleepTitle">
+              <header class="well-card-head">
+                <div class="well-title">
+                  <span class="well-icon well-icon-sleep"><svg class="ico" aria-hidden="true"><use href="#i-care-sleep"></use></svg></span>
+                  <div><h3 id="sleepTitle">Last night</h3></div>
+                </div>
+                <div class="well-head-tools">
+                  <span class="well-pct" id="sleepPct">0%</span>
+                  <button class="well-grip" type="button" data-care-drag aria-label="Drag Sleep to rearrange" title="Drag to rearrange"><svg class="ico"><use href="#i-grip"></use></svg></button>
+                </div>
+              </header>
+              <div class="well-stage sleep-body">
+                <div class="sleep-clock" id="sleepClock" role="group" aria-label="Sleep clock. Drag the two handles to set bedtime and wake-up time.">
+                  <svg class="sleep-dial" viewBox="0 0 100 100" focusable="false">
+                    <defs>
+                      <radialGradient id="sleepSkyGrad" cx="38%" cy="30%" r="75%">
+                        <stop offset="0" class="sky-stop-1"/>
+                        <stop offset="1" class="sky-stop-2"/>
+                      </radialGradient>
+                    </defs>
+                    <circle class="dial-bezel" cx="50" cy="50" r="49"/>
+                    <circle class="dial-face" cx="50" cy="50" r="46" fill="url(#sleepSkyGrad)"/>
+                    <g id="sleepTicks" class="dial-ticks"></g>
+                    <g class="dial-numbers" text-anchor="middle" dominant-baseline="central" aria-hidden="true">
+                      <text x="50" y="24">00</text><text x="75" y="50">06</text>
+                      <text x="50" y="76">12</text><text x="25" y="50">18</text>
+                    </g>
+                    <circle class="dial-track" cx="50" cy="50" r="42"/>
+                    <circle class="dial-arc" id="sleepArc" cx="50" cy="50" r="42" transform="rotate(-90 50 50)"/>
+                    <g class="dial-hand dial-hand-bed" id="sleepBedHandle" data-sleep-handle="bed" role="slider" tabindex="0" aria-label="Bedtime" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="1380" aria-valuetext="11:00 pm">
+                      <line x1="50" y1="50" x2="50" y2="17"/>
+                      <circle class="handle-knob" cx="50" cy="10" r="4.6"/>
+                      <circle class="handle-hit" cx="50" cy="10" r="11"/>
+                    </g>
+                    <g class="dial-hand dial-hand-wake" id="sleepWakeHandle" data-sleep-handle="wake" role="slider" tabindex="0" aria-label="Wake-up time" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="420" aria-valuetext="07:00 am">
+                      <line x1="50" y1="50" x2="50" y2="22"/>
+                      <circle class="handle-knob" cx="50" cy="10" r="4.6"/>
+                      <circle class="handle-hit" cx="50" cy="10" r="11"/>
+                    </g>
+                    <circle class="dial-hub" cx="50" cy="50" r="2.6"/>
+                  </svg>
+                </div>
+                <div class="sleep-side">
+                  <p class="sleep-readout"><strong id="sleepValue">0h 00m</strong><small id="sleepGoalSmall">of 8 h</small></p>
+                  <p class="sleep-hint" id="sleepHint"></p>
+                  <div class="sleep-inputs">
+                    <label class="sleep-field"><span>Bed</span><input type="time" id="sleepBedInput" value="23:00" step="300" aria-label="Bedtime" /></label>
+                    <label class="sleep-field"><span>Wake</span><input type="time" id="sleepWakeInput" value="07:00" step="300" aria-label="Wake-up time" /></label>
+                  </div>
+                </div>
+              </div>
+              <div class="sleep-more">
+                <details class="sleep-options">
+                  <summary>Sleep details</summary>
+                  <div class="sleep-options-fields">
+                    <div class="sleep-meta-row">
+                      <label class="sleep-field sleep-field-sm"><span>Date</span><input type="date" id="sleepDate" aria-label="Sleep date" /></label>
+                      <label class="sleep-field sleep-field-sm"><span>Awake (min)</span><input type="number" id="sleepAwake" min="0" max="240" step="5" value="0" inputmode="numeric" aria-label="Awake minutes during the night" /></label>
+                      <div class="sleep-quality" role="group" aria-label="Sleep quality">
+                        <span class="sleep-q-label">Quality</span>
+                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="1" aria-pressed="false" title="Restless">1</button>
+                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="2" aria-pressed="false" title="Light">2</button>
+                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="3" aria-pressed="false" title="Okay">3</button>
+                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="4" aria-pressed="false" title="Good">4</button>
+                        <button class="chip-btn chip-mini" type="button" data-sleep-quality="5" aria-pressed="false" title="Deep">5</button>
+                      </div>
+                    </div>
+                    <label class="sleep-notes-field"><span class="sr-only">Sleep notes</span><input type="text" id="sleepNotes" maxlength="140" placeholder="A note about last night (optional)" autocomplete="off" /></label>
+                  </div>
+                </details>
+                <div class="sleep-actions">
+                  <button class="btn btn-primary btn-small" type="button" id="sleepSave"><svg class="ico"><use href="#i-check"></use></svg><span>Save last night</span></button>
+                  <button class="link-btn well-reset" id="sleepReset" type="button" data-well-reset="sleep" hidden>Clear</button>
+                </div>
+              </div>
+              <footer class="well-foot"><span id="sleepFoot">No sleep logged yet.</span></footer>
+              <details class="well-log">
+                <summary><span>Sleep history</span><span class="well-log-count" id="sleepLogCount">0 nights</span></summary>
+                <ul class="well-log-list" id="sleepLog"></ul>
+              </details>
+            </article>
+
+            <!-- Mood -->
+            <article class="well-card well-mood" data-well="mood" data-size="normal" data-mood="0" aria-labelledby="moodTitle">
+              <header class="well-card-head">
+                <div class="well-title">
+                  <span class="well-icon well-icon-mood"><svg class="ico" aria-hidden="true"><use href="#i-care-mood"></use></svg></span>
+                  <div><h3 id="moodTitle">How are you, Poppy?</h3></div>
+                </div>
+                <div class="well-head-tools">
+                  <span class="well-pct" id="moodPct">Not set</span>
+                  <button class="well-grip" type="button" data-care-drag aria-label="Drag Mood to rearrange" title="Drag to rearrange"><svg class="ico"><use href="#i-grip"></use></svg></button>
+                </div>
+              </header>
+              <div class="mood-stage">
+                <div class="mood-hero" id="moodHero">
+                  <span class="mood-halo" aria-hidden="true"></span>
+                  <span class="mood-face mood-face-lg"><img id="moodAvatar" class="mood-face-img" data-mood-face src="public/art/avatar-poppy.jpg" alt="" draggable="false" /></span>
+                  <span class="mood-decor" aria-hidden="true"><i class="md-1"></i><i class="md-2"></i><i class="md-3"></i></span>
+                </div>
+                <div class="mood-picker" role="radiogroup" aria-label="Mood">
+                  <button class="mood-pill" type="button" role="radio" data-well-mood="1" aria-checked="false" aria-label="Mood: Rough"><span class="mood-face"><img class="mood-face-img" data-mood-face src="public/art/avatar-poppy.jpg" alt="" draggable="false" /></span><span class="mood-name">Rough</span></button>
+                  <button class="mood-pill" type="button" role="radio" data-well-mood="2" aria-checked="false" aria-label="Mood: A bit off"><span class="mood-face"><img class="mood-face-img" data-mood-face src="public/art/avatar-poppy.jpg" alt="" draggable="false" /></span><span class="mood-name">A bit off</span></button>
+                  <button class="mood-pill" type="button" role="radio" data-well-mood="3" aria-checked="false" aria-label="Mood: Okay"><span class="mood-face"><img class="mood-face-img" data-mood-face src="public/art/avatar-poppy.jpg" alt="" draggable="false" /></span><span class="mood-name">Okay</span></button>
+                  <button class="mood-pill" type="button" role="radio" data-well-mood="4" aria-checked="false" aria-label="Mood: Good"><span class="mood-face"><img class="mood-face-img" data-mood-face src="public/art/avatar-poppy.jpg" alt="" draggable="false" /></span><span class="mood-name">Good</span></button>
+                  <button class="mood-pill" type="button" role="radio" data-well-mood="5" aria-checked="false" aria-label="Mood: Happy"><span class="mood-face"><img class="mood-face-img" data-mood-face src="public/art/avatar-poppy.jpg" alt="" draggable="false" /></span><span class="mood-name">Happy</span></button>
+                </div>
+              </div>
+              <div class="mood-more">
+                <details class="mood-details">
+                  <summary>Add tags or a note</summary>
+                <div class="tag-row" id="moodTags" role="group" aria-label="Emotion tags">
+                  <button class="tag-btn" type="button" data-mood-tag="Tired" aria-pressed="false">Tired</button>
+                  <button class="tag-btn" type="button" data-mood-tag="Calm" aria-pressed="false">Calm</button>
+                  <button class="tag-btn" type="button" data-mood-tag="Anxious" aria-pressed="false">Anxious</button>
+                  <button class="tag-btn" type="button" data-mood-tag="Grateful" aria-pressed="false">Grateful</button>
+                  <button class="tag-btn" type="button" data-mood-tag="Sensitive" aria-pressed="false">Sensitive</button>
+                  <button class="tag-btn" type="button" data-mood-tag="Proud" aria-pressed="false">Proud</button>
+                </div>
+                  <label class="sr-only" for="moodNote">A note about this mood (optional)</label>
+                  <input type="text" id="moodNote" maxlength="120" placeholder="A word about why (optional)" autocomplete="off" />
+                </details>
+                <div class="mood-save-row">
+                  <button class="btn btn-secondary btn-small" type="button" id="moodSave"><svg class="ico"><use href="#i-plus"></use></svg><span>Log mood</span></button>
+                </div>
+              </div>
+              <div class="mood-quick-meta">
+                <label>Energy <input id="moodQuickEnergy" type="range" min="1" max="5" value="3" /><output id="moodQuickEnergyValue">Optional</output></label>
+                <div id="moodMiniWeek" class="mood-mini-week" aria-label="Last seven days"></div>
+                <p id="moodQuickSuggestion"></p>
+                <button type="button" class="btn btn-secondary btn-small" id="moodOpen">Open Mood Studio</button>
+              </div>
+              <footer class="well-foot"><span id="moodFoot">No mood logged today.</span></footer>
+              <details class="well-log">
+                <summary><span>Mood history</span><span class="well-log-count" id="moodLogCount">0 check-ins</span></summary>
+                <ul class="well-log-list" id="moodLog"></ul>
+              </details>
+            </article>
+
+            <!-- Movement trail -->
+            <article class="well-card well-move movement-card" data-well="move" data-size="normal" aria-labelledby="moveTitle">
+              <button type="button" class="movement-open" id="movementOpen" aria-label="Open Movement">
+                <span id="moveTitle">Movement</span>
+                <span class="movement-scene" id="movementMiniScene" aria-hidden="true"></span>
+                <span id="movementMiniProgress" class="movement-progress"></span>
+              </button>
+              <button type="button" class="btn btn-primary btn-small" id="movementQuick">Quick log</button>
+            </article>
+
+            <!-- Daily basics (expanded strip by default) -->
+            <article class="well-card well-basics" id="wellBasics" data-well="basics" data-size="expanded" aria-labelledby="basicsTitle">
+              <header class="well-card-head">
+                <div class="well-title">
+                  <span class="well-icon well-icon-basics"><svg class="ico"><use href="#i-sparkles"></use></svg></span>
+                  <div><h3 id="basicsTitle">Daily basics</h3></div>
+                </div>
+                <div class="well-head-tools">
+                  <span class="well-pct" id="basicsCount">0/4</span>
+                  <button class="link-btn basics-manage" type="button" data-action="customize-care" data-care-tab="basics"><svg class="ico"><use href="#i-sliders"></use></svg><span>Edit basics</span></button>
+                  <button class="well-grip" type="button" data-care-drag aria-label="Drag Daily basics to rearrange" title="Drag to rearrange"><svg class="ico"><use href="#i-grip"></use></svg></button>
+                </div>
+              </header>
+              <div class="basics-list" id="basicsList" role="group" aria-label="Daily basics"></div>
+              <footer class="well-foot"><span id="basicsFoot"></span></footer>
+            </article>
+
+            <!-- Body & mind check-in -->
+            <article class="well-card well-checkin" data-well="checkin" data-size="normal" aria-labelledby="checkinTitle">
+              <header class="well-card-head">
+                <div class="well-title">
+                  <span class="well-icon well-icon-checkin"><svg class="ico"><use href="#i-leaf"></use></svg></span>
+                  <div><h3 id="checkinTitle">Body &amp; mind</h3></div>
+                </div>
+                <div class="well-head-tools">
+                  <span class="well-pct" id="checkinPct">Not set</span>
+                  <button class="well-grip" type="button" data-care-drag aria-label="Drag Check-in to rearrange" title="Drag to rearrange"><svg class="ico"><use href="#i-grip"></use></svg></button>
+                </div>
+              </header>
+              <div class="checkin-stage">
+                <div class="checkin-row">
+                  <label class="checkin-slider" for="checkinStress"><span>Stress <b id="checkinStressVal">–</b></span><input type="range" id="checkinStress" min="1" max="5" step="1" value="1" /><small>calm → tense</small></label>
+                  <label class="checkin-slider" for="checkinComfort"><span>Body comfort <b id="checkinComfortVal">–</b></span><input type="range" id="checkinComfort" min="1" max="5" step="1" value="1" /><small>uneasy → at ease</small></label>
+                </div>
+                <div class="tag-row" id="checkinTags" role="group" aria-label="Symptoms and feelings">
+                  <button class="tag-btn" type="button" data-checkin-tag="Headache" aria-pressed="false">Headache</button>
+                  <button class="tag-btn" type="button" data-checkin-tag="Bloating" aria-pressed="false">Bloating</button>
+                  <button class="tag-btn" type="button" data-checkin-tag="Cramps" aria-pressed="false">Cramps</button>
+                  <button class="tag-btn" type="button" data-checkin-tag="Fatigue" aria-pressed="false">Fatigue</button>
+                  <button class="tag-btn" type="button" data-checkin-tag="Muscle soreness" aria-pressed="false">Muscle soreness</button>
+                  <button class="tag-btn" type="button" data-checkin-tag="Feeling fresh" aria-pressed="false">Feeling fresh</button>
+                  <button class="tag-btn" type="button" data-checkin-tag="Feeling relaxed" aria-pressed="false">Feeling relaxed</button>
+                </div>
+                <div class="checkin-save-row">
+                  <label class="sr-only" for="checkinNote">Check-in note (optional)</label>
+                  <input type="text" id="checkinNote" maxlength="140" placeholder="Anything you want to remember (optional)" autocomplete="off" />
+                  <button class="btn btn-secondary btn-small" type="button" id="checkinSave"><svg class="ico"><use href="#i-plus"></use></svg><span>Save check-in</span></button>
+                </div>
+                <p class="checkin-response" id="checkinResponse" aria-live="polite"></p>
+              </div>
+              <footer class="well-foot"><span id="checkinFoot">No check-in logged today.</span></footer>
+              <details class="well-log">
+                <summary><span>Check-in history</span><span class="well-log-count" id="checkinLogCount">0 check-ins</span></summary>
+                <ul class="well-log-list" id="checkinLog"></ul>
+              </details>
+            </article>
+
+            <article class="well-card well-weight bp-card" data-well="weight" data-size="expanded" aria-labelledby="weightTitle">
+              <header class="well-card-head"><div class="well-title"><span class="well-icon well-icon-weight"><svg class="ico" aria-hidden="true"><use href="#i-scale"></use></svg></span><h3 id="weightTitle">Body Progress</h3></div><button class="well-grip" type="button" data-care-drag aria-label="Rearrange Body Progress"><svg class="ico" aria-hidden="true"><use href="#i-grip"></use></svg></button></header>
+              <div class="bp-quick"><button class="bp-scale" type="button" data-bp-action="open"><span>Digital scale</span><strong id="bpQuickValue">—</strong><small id="bpLastDate"></small></button><div><div id="bpMini"></div><p id="bpQuickInsight"></p></div></div>
+              <form id="bpQuickForm" class="bp-row"><label class="sr-only" for="bpQuickInput">Quick weight entry</label><input id="bpQuickInput" required maxlength="120" placeholder="e.g. 62.4 kg"><button class="btn btn-secondary btn-small">Log weight</button></form>
+              <p id="bpQuickStatus" class="bp-status" role="status"></p><button class="link-btn" type="button" data-bp-action="open">Open Body Progress →</button>
+            </article>
+          </div>
+          <details id="periodCard" class="well-card period-card" hidden>
+            <summary class="period-heading">
+              <span class="well-icon" aria-hidden="true"><svg class="ico"><use href="#i-droplet"></use></svg></span>
+              <span class="period-title">Period tracker</span>
+              <span id="periodStatus" class="period-status"></span>
+            </summary>
+            <div id="periodWeek" class="period-week" role="group" aria-label="Last seven days"></div>
+            <form id="periodForm">
+              <label class="field"><span>Date</span><input id="periodDate" type="date" required /></label>
+              <label class="field"><span>Flow</span><select id="periodFlow"><option>Light</option><option>Medium</option><option>Heavy</option><option>Spotting</option></select></label>
+              <label class="field period-note"><span>Notes (optional)</span><input id="periodNote" type="text" maxlength="160" placeholder="e.g. Cramps in the afternoon" /></label>
+              <button class="btn btn-primary btn-small" type="submit" id="periodSave">Log day</button>
+              <button class="btn btn-secondary btn-small" type="button" id="periodRemove" hidden>Remove entry</button>
+            </form>
+            <details class="well-log period-history">
+              <summary><span>Period history</span><span id="periodCount" class="well-log-count">0 entries</span></summary>
+              <ul id="periodHistory" class="well-log-list"></ul>
+            </details>
+          </details>
+        </section>
+
+        <!-- D. Planner — full-width intelligent scheduling page (rendered by planner.js) -->
+          <section class="week-section planner-pro" id="week" data-page="planner" aria-labelledby="weekTitle">
+            <header class="section-head planner-head">
+              <div class="section-title-wrap">
+                <h2 id="weekTitle">Planner</h2>
+              </div>
+              <div class="planner-head-tools">
+                <div class="week-legend" aria-hidden="true">
+                  <span><i class="legend-dot dot-poppy"></i>Poppy</span>
+                  <span><i class="legend-dot dot-tany"></i>Tany</span>
+                  <span><i class="legend-dot dot-us"></i>Us</span>
+                </div>
+                <button class="pt-iconbtn" type="button" id="plannerAlertsBtn" aria-pressed="false" title="Browser reminders">
+                  <svg class="ico"><use href="#i-bell"></use></svg><span class="pt-iconbtn-label" id="plannerAlertsLabel">Alerts</span>
+                </button>
+                <details class="pt-shortcuts" id="plannerShortcuts">
+                  <summary class="pt-iconbtn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><kbd>?</kbd></summary>
+                  <div class="pt-shortcuts-pop" role="note">
+                    <strong>Keyboard</strong>
+                    <ul>
+                      <li><kbd>/</kbd><span>Quick add</span></li>
+                      <li><kbd>T</kbd><span>Today</span></li>
+                      <li><kbd>[</kbd> <kbd>]</kbd><span>Previous / next</span></li>
+                      <li><kbd>W</kbd> <kbd>M</kbd><span>Week / month</span></li>
+                      <li><kbd>Enter</kbd><span>Open plan</span></li>
+                      <li><kbd>E</kbd><span>Edit</span></li>
+                      <li><kbd>C</kbd><span>Complete</span></li>
+                      <li><kbd>D</kbd><span>Duplicate</span></li>
+                      <li><kbd>F</kbd><span>Focus</span></li>
+                      <li><kbd>Del</kbd><span>Remove</span></li>
+                      <li><kbd>Alt</kbd>+<kbd>↑</kbd><kbd>↓</kbd><span>Move 15 min</span></li>
+                      <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd><span>Resize 15 min</span></li>
+                      <li><kbd>Esc</kbd><span>Close detail</span></li>
+                    </ul>
+                  </div>
+                </details>
+              </div>
+            </header>
+            <div class="planner-toolbar">
+              <div class="planner-pagination" role="group" aria-label="Calendar navigation">
+                <button class="btn btn-secondary btn-small planner-arrow" type="button" data-planner-step="-1" aria-label="Previous week"><svg class="ico"><use href="#i-chevron-left"></use></svg></button>
+                <h3 id="plannerPeriod" aria-live="polite"></h3>
+                <button class="btn btn-secondary btn-small planner-arrow" type="button" data-planner-step="1" aria-label="Next week"><svg class="ico"><use href="#i-chevron-right"></use></svg></button>
+              </div>
+              <div class="planner-views" role="group" aria-label="Calendar view">
+                <button class="btn btn-secondary btn-small" type="button" data-planner-today>Today</button>
+                <button class="btn btn-secondary btn-small" type="button" data-planner-mode="week" aria-pressed="true">Week</button>
+                <button class="btn btn-secondary btn-small" type="button" data-planner-mode="month" aria-pressed="false">Month</button>
+              </div>
+            </div>
+
+            <form class="pq-form" id="plannerQuickForm" novalidate autocomplete="off">
+              <span class="pq-mark" aria-hidden="true"><svg class="ico"><use href="#i-sparkles"></use></svg></span>
+              <label class="sr-only" for="plannerQuickInput">Quick add a plan in plain words</label>
+              <input class="pq-input" id="plannerQuickInput" type="text" maxlength="160" placeholder="Quick add — “Deep work tomorrow 9–11am”, “Gym every Mon, Wed, Fri 7am”, “Dinner with Tany Friday 7pm”" />
+              <button class="btn btn-primary btn-small pq-submit" type="submit" id="plannerQuickAdd"><svg class="ico"><use href="#i-plus"></use></svg><span>Add</span></button>
+            </form>
+            <div class="pq-preview" id="plannerQuickPreview" hidden aria-live="polite"></div>
+            <p class="pq-error" id="plannerQuickError" role="alert" hidden></p>
+
+            <div class="planner-stats" id="plannerStats" aria-label="Selected day at a glance"></div>
+
+            <div class="planner-weekdays" id="plannerWeekdays" aria-hidden="true" hidden></div>
+            <div class="week-days" id="weekDays" role="group" aria-label="Calendar dates"></div>
+
+            <div class="planner-layout">
+              <div class="planner-main">
+                <section class="pt-card pt-timeline-card" aria-labelledby="ptTimelineTitle">
+                  <header class="pt-card-head pt-timeline-head">
+                    <div class="pt-card-title">
+                      <h3 id="ptTimelineTitle">Timeline</h3>
+                      <p id="ptTimelineSub"></p>
+                    </div>
+                    <div class="pt-timeline-tools">
+                      <div class="pt-zoomers" role="group" aria-label="Timeline range">
+                        <button class="pt-seg" type="button" data-pt-zoom="day" aria-pressed="true">Day</button>
+                        <button class="pt-seg" type="button" data-pt-zoom="full" aria-pressed="false">24h</button>
+                      </div>
+                    </div>
+                  </header>
+                  <div class="pt-banners" id="plannerBanners"></div>
+                  <div class="pt-timeline-scroll" id="plannerTimelineScroll">
+                    <div class="pt-timeline" id="plannerTimeline"></div>
+                  </div>
+                  <p class="pt-timeline-hint" id="plannerTimelineHint">Drag a block to move it · pull the bottom edge to resize · double-click to edit</p>
+                </section>
+
+                <section class="pt-card planner-detail" id="planDetail" hidden aria-live="polite"></section>
+
+                <section class="planner-agenda" aria-labelledby="plannerAgendaTitle">
+                  <header class="planner-agenda-head">
+                    <h3 id="plannerAgendaTitle" aria-live="polite"></h3>
+                    <button class="btn btn-secondary btn-small" type="button" data-planner-add><svg class="ico"><use href="#i-plus"></use></svg><span>Add plan</span></button>
+                  </header>
+                  <div id="plannerAgenda"></div>
+                  <div id="plannerCarryover" hidden></div>
+                </section>
+
+                <section class="consistency" aria-labelledby="consistencyTitle">
+                  <div class="consistency-head"><h3 id="consistencyTitle">Consistency</h3><span id="consistencySummary"></span></div>
+                  <div class="consistency-scroll"><div id="consistencyGrid" class="consistency-grid" role="group" aria-label="Completed plans by scheduled date"></div></div>
+                  <div class="consistency-legend" aria-label="Color scale from zero to four or more completed plans">
+                    <span>Fewer plans</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>More plans</span>
+                  </div>
+                </section>
+              </div>
+
+              <aside class="planner-rail" aria-label="Planner insights">
+                <section class="pt-card pt-clock-card" aria-labelledby="ptClockTitle">
+                  <header class="pt-card-head"><div class="pt-card-title"><h3 id="ptClockTitle">24-hour view</h3></div><span class="pt-chip" id="ptClockNow"></span></header>
+                  <div id="plannerClock" class="pt-clock"></div>
+                </section>
+                <section class="pt-card pt-balance-card" aria-labelledby="ptBalanceTitle">
+                  <header class="pt-card-head"><div class="pt-card-title"><h3 id="ptBalanceTitle">Daily balance</h3></div><span class="pt-chip" id="ptBalanceTotal"></span></header>
+                  <div id="plannerBalance" class="pt-balance"></div>
+                </section>
+                <section class="pt-card pt-energy-card" aria-labelledby="ptEnergyTitle">
+                  <header class="pt-card-head"><div class="pt-card-title"><h3 id="ptEnergyTitle">Energy &amp; availability</h3></div></header>
+                  <div id="plannerEnergy" class="pt-energy"></div>
+                </section>
+                <section class="pt-card pt-goals-card" aria-labelledby="ptGoalsTitle">
+                  <header class="pt-card-head"><div class="pt-card-title"><h3 id="ptGoalsTitle">Weekly goals</h3></div><button class="pt-linkbtn" type="button" data-pt-goal-toggle aria-expanded="false" aria-controls="plannerGoalForm">Add goal</button></header>
+                  <div id="plannerGoals" class="pt-goals"></div>
+                  <form class="pt-goal-form" id="plannerGoalForm" hidden novalidate>
+                    <label class="sr-only" for="plannerGoalMetric">Goal area</label>
+                    <select id="plannerGoalMetric">
+                      <option value="work">Work</option><option value="health">Health</option><option value="home">Home</option>
+                      <option value="social">Social</option><option value="rest">Rest</option><option value="learn">Learning</option>
+                      <option value="personal">Personal</option><option value="together">Together</option><option value="any">Any plan</option>
+                    </select>
+                    <label class="sr-only" for="plannerGoalHours">Hours per week</label>
+                    <input id="plannerGoalHours" type="number" min="0.5" max="60" step="0.5" placeholder="Hours / week" inputmode="decimal" />
+                    <button class="btn btn-secondary btn-small" type="submit">Add</button>
+                  </form>
+                  <p class="pt-goal-error" id="plannerGoalError" role="alert" hidden></p>
+                </section>
+                <section class="pt-card pt-priority-card" aria-labelledby="ptPriorityTitle">
+                  <header class="pt-card-head"><div class="pt-card-title"><h3 id="ptPriorityTitle">Upcoming priorities</h3></div></header>
+                  <div id="plannerPriority" class="pt-priority"></div>
+                </section>
+                <section class="pt-card pt-habits-card" aria-labelledby="ptHabitsTitle">
+                  <header class="pt-card-head"><div class="pt-card-title"><h3 id="ptHabitsTitle">Habits today</h3></div><button class="pt-linkbtn" type="button" data-pt-goto="care">Everyday care</button></header>
+                  <div id="plannerHabits" class="pt-habits"></div>
+                </section>
+                <section class="pt-card pt-insights-card" aria-labelledby="ptInsightsTitle">
+                  <header class="pt-card-head"><div class="pt-card-title"><h3 id="ptInsightsTitle">Weekly insights</h3></div><span class="pt-chip" id="ptInsightsWeek"></span></header>
+                  <div id="plannerInsights" class="pt-insights"></div>
+                  <div class="pt-free" id="plannerFree"></div>
+                </section>
+              </aside>
+            </div>
+          </section>
+
+        <!-- D2. Money - shared household ledger -->
+        <section class="money-section" id="money" data-page="money" aria-labelledby="moneyTitle">
+          <header class="section-head">
+            <div class="section-title-wrap">
+              <p class="eyebrow">Our money</p>
+              <h2 id="moneyTitle">Money</h2>
+            </div>
+          </header>
+          <div class="money-grid">
+            <article class="money-card money-summary">
+              <header class="money-summary-head">
+                <div class="money-month-nav" role="group" aria-label="Month navigation">
+                  <button class="btn btn-secondary btn-small money-arrow" type="button" data-money-step="-1" aria-label="Previous month"><svg class="ico"><use href="#i-chevron-left"></use></svg></button>
+                  <h3 id="moneyMonth" aria-live="polite">This month</h3>
+                  <button class="btn btn-secondary btn-small money-arrow" type="button" data-money-step="1" aria-label="Next month"><svg class="ico"><use href="#i-chevron-right"></use></svg></button>
+                </div>
+                <select class="money-currency" id="moneyCurrency" aria-label="Currency">
+                  <option value="INR">&#8377; INR</option>
+                  <option value="USD">$ USD</option>
+                  <option value="EUR">&#8364; EUR</option>
+                  <option value="GBP">&#163; GBP</option>
+                </select>
+              </header>
+              <div class="money-figures">
+                <div class="money-figure"><span class="money-label">Spent</span><strong id="moneySpent">&#8377;0</strong></div>
+                <div class="money-figure"><span class="money-label">Income</span><strong id="moneyIncome">&#8377;0</strong></div>
+                <div class="money-figure"><span class="money-label">Budget</span><strong id="moneyBudgetValue">&mdash;</strong></div>
+              </div>
+              <div class="money-budget">
+                <div class="money-budget-track" id="moneyBudgetMeter" role="progressbar" aria-label="Budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="moneyBudgetFill"></span></div>
+                <p class="money-budget-note" id="moneyBudgetNote">No monthly budget set.</p>
+                <form class="money-budget-form" id="moneyBudgetForm" novalidate>
+                  <label class="sr-only" for="moneyBudgetInput">Monthly budget</label>
+                  <span class="money-sign" data-fin-sign>&#8377;</span>
+                  <input id="moneyBudgetInput" name="budget" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Monthly budget" autocomplete="off" />
+                  <button class="btn btn-secondary btn-small" type="submit">Set budget</button>
+                </form>
+                <p class="form-error money-error" id="moneyBudgetError" role="alert" hidden></p>
+                <button class="link-btn money-this-month" id="moneyThisMonth" type="button" hidden>Back to this month</button>
+              </div>
+            </article>
+
+            <article class="money-card money-entry">
+              <form class="money-form" id="moneyForm" novalidate>
+                <div class="money-type-toggle" id="moneyTypeToggle" role="group" aria-label="Entry type">
+                  <button class="money-type is-on" type="button" data-money-type="expense" aria-pressed="true">Expense</button>
+                  <button class="money-type" type="button" data-money-type="income" aria-pressed="false">Income</button>
+                </div>
+                <div class="money-fields">
+                  <label class="money-field money-field-amount" for="moneyAmount">
+                    <span class="money-label">Amount</span>
+                    <span class="money-amount-wrap"><span class="money-sign" data-fin-sign>&#8377;</span><input id="moneyAmount" name="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" autocomplete="off" /></span>
+                  </label>
+                  <label class="money-field money-field-title" for="moneyTitleInput">
+                    <span class="money-label">Description</span>
+                    <input id="moneyTitleInput" name="title" type="text" maxlength="60" placeholder="What was it for?" autocomplete="off" />
+                  </label>
+                </div>
+                <div class="money-field">
+                  <span class="money-label">Category</span>
+                  <div class="money-chips" id="moneyCategories" role="group" aria-label="Category"></div>
+                </div>
+                <div class="money-field">
+                  <span class="money-label" id="moneyWhoLabel">Paid by</span>
+                  <div class="money-chips" id="moneyWho" role="group" aria-labelledby="moneyWhoLabel"></div>
+                </div>
+                <p class="form-error money-error" id="moneyError" role="alert" hidden></p>
+                <div class="money-form-actions">
+                  <button class="btn btn-primary" type="submit" id="moneySubmit"><svg class="ico"><use href="#i-plus"></use></svg><span id="moneySubmitLabel">Add expense</span></button>
+                </div>
+              </form>
+            </article>
+
+            <article class="money-card money-list-card">
+              <header class="money-list-head">
+                <h3 id="moneyListTitle">Entries</h3>
+                <span class="money-count" id="moneyCount"></span>
+              </header>
+              <ul class="money-list" id="moneyList"></ul>
+              <p class="money-empty" id="moneyEmpty">No entries this month.</p>
+            </article>
+          </div>
+        </section>
+
+        <!-- E. A handwritten letter - full-width editorial stationery -->
+        <section class="note-section" id="note" data-page="notes" aria-labelledby="noteTitle">
+          <header class="section-head note-head">
+            <div class="section-title-wrap">
+              <p class="eyebrow" id="noteEyebrow">A little note from Tany</p>
+              <h2 id="noteTitle">For you, Poppy</h2>
+            </div>
+            <button class="btn btn-text btn-small note-toggle" id="noteToggle" type="button" aria-expanded="true" aria-controls="noteBody">
+              <svg class="ico"><use href="#i-mail"></use></svg>
+              <span id="noteToggleLabel">Seal it</span>
+            </button>
+          </header>
+          <div class="note-stage" id="noteBody">
+            <div class="note-letter" id="noteLetter">
+              <div class="note-envelope" aria-hidden="true">
+                <span class="env-back"></span>
+                <span class="env-pocket"></span>
+                <span class="env-stamp"><svg class="ico"><use href="#i-heart"></use></svg></span>
+                <span class="env-to" id="envTo">for Poppy</span>
+                <span class="env-flap"></span>
+                <span class="env-seal"><img id="noteSealAvatar" src="public/art/avatar-tany.jpg" alt="" /></span>
+              </div>
+              <div class="note-paper" id="notePaper">
+                <p class="note-script" id="noteText">P &mdash; up before the alarm again? Kettle's on and your list can wait till nine. Sit with me first.</p>
+                <div class="note-sign">
+                  <span class="note-sign-name" id="noteSign">all my love, T.</span>
+                  <img id="noteAvatar" src="public/art/avatar-tany.jpg" alt="" />
+                </div>
+                <svg class="note-doodle" aria-hidden="true"><use href="#i-heart"></use></svg>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="bodyProgress" data-page="body" aria-labelledby="bpTitle"></section>
+        <section id="moodStudio" data-page="mood" aria-labelledby="moodStudioTitle">
+          <header class="ms-header">
+            <button type="button" class="btn btn-secondary btn-small" id="msBack">← Everyday care</button>
+            <div><h1 id="moodStudioTitle">Mood Studio</h1><p id="msGreeting"></p></div>
+          </header>
+          <div class="ms-grid">
+            <section class="ms-panel ms-checkin">
+              <h2 id="msCheckTitle">Check in</h2>
+              <div id="msFaces" class="ms-faces" role="group" aria-label="Choose a mood"></div>
+              <form id="msForm">
+                <div class="ms-row">
+                  <label>Energy <select id="msEnergy"><option value="">Skip</option><option value="1">1 · Low</option><option value="2">2</option><option value="3">3 · Steady</option><option value="4">4</option><option value="5">5 · High</option></select></label>
+                  <label>Screen time (optional, minutes) <input type="number" id="msScreen" min="0" max="1440" step="1"></label>
+                </div>
+                <details class="ms-details">
+                  <summary>Emotion wheel and triggers</summary>
+                  <div id="msWheel" class="ms-wheel" role="group" aria-label="Emotion families"></div>
+                  <div id="msEmotions" class="ms-chips" role="group" aria-label="Emotion tags"></div>
+                  <div id="msTriggers" class="ms-chips" role="group" aria-label="Triggers"></div>
+                </details>
+                <label class="ms-journal">Journal <textarea id="msJournal" rows="4" maxlength="4000"></textarea></label>
+                <p id="msReflection"></p>
+                <div class="ms-chips">
+                  <button type="button" id="msAnalyze" class="btn btn-secondary btn-small">Suggest emotion tags</button>
+                  <button type="button" id="msPrompt" class="btn btn-secondary btn-small">Another question</button>
+                </div>
+                <details class="ms-details">
+                  <summary>Optional Ollama analysis</summary>
+                  <p>Only runs when you choose Analyze locally. It sends this journal draft to Ollama on this device.</p>
+                  <label>Installed model <input id="msModel" maxlength="80" placeholder="e.g. llama3.2"></label>
+                  <button type="button" id="msOllama" class="btn btn-secondary btn-small">Analyze locally</button>
+                </details>
+                <div id="msSuggestions" class="ms-chips" aria-label="Suggested emotion tags"></div>
+                <button type="submit" id="msSave" class="btn btn-primary btn-small">Save check-in</button>
+                <button type="button" id="msCancel" class="btn btn-secondary btn-small" hidden>Cancel edit</button>
+              </form>
+              <p id="msStatus" role="status"></p>
+            </section>
+            <section class="ms-panel">
+              <h2>A moment to pause</h2>
+              <button type="button" class="ms-orb" id="msBreathe" aria-pressed="false">Start breathing</button>
+              <p id="msBreathGuide">Inhale and exhale at a comfortable pace.</p>
+              <h2>Comfort toolkit</h2>
+              <form id="msToolkitForm" class="ms-chips"><label class="sr-only" for="msComfort">Something that helps</label><input id="msComfort" required maxlength="80" placeholder="Something that helps you"><button class="btn btn-secondary btn-small">Add</button></form>
+              <ul id="msToolkit"></ul>
+              <p id="msWellness"></p>
+              <button type="button" id="msPlan" class="btn btn-secondary btn-small">Plan a short break</button>
+              <h2>Partner support</h2>
+              <label><input id="msShare" type="checkbox"> Share my latest mood and energy</label>
+              <label>Support request <select id="msSupport"><option value="">None</option><option>A quiet check-in</option><option>Company</option><option>Some space</option></select></label>
+              <p>Only the selected mood, energy, and support request can appear in the other view.</p>
+              <p id="msPartner"></p>
+            </section>
+            <section class="ms-panel">
+              <h2>Weekly recap</h2>
+              <p id="msRecap"></p>
+              <div id="msGraph" class="ms-graph" role="group" aria-label="Daily mood and energy"></div>
+              <p id="msPatterns"></p>
+              <div class="ms-month-head"><button type="button" id="msPrevious" aria-label="Previous month">‹</button><h2 id="msMonth"></h2><button type="button" id="msNext" aria-label="Next month">›</button></div>
+              <div id="msMosaic" class="ms-mosaic" aria-label="Monthly mood mosaic"></div>
+            </section>
+            <section class="ms-panel">
+              <h2>Patterns alongside other logs</h2>
+              <p>Same-day comparisons describe your logs. They can’t show what caused a mood.</p>
+              <ul id="msCorrelations"></ul>
+            </section>
+            <section class="ms-panel ms-history-panel">
+              <h2>Check-in history</h2>
+              <div id="msHistory"></div>
+            </section>
+          </div>
+        </section>
+        <section id="movementPage" data-page="movement" aria-labelledby="movementTitle">
+          <div class="movement-page-content">
+            <header class="movement-page-head">
+              <button type="button" id="movementClose" class="btn btn-secondary btn-small">← Everyday care</button>
+              <h1 id="movementTitle">Movement</h1>
+              <label>Environment <select id="movementEnvironment"></select></label>
+            </header>
+            <div class="movement-scene" id="movementBigScene" aria-hidden="true"></div>
+            <p id="movementPageProgress" class="movement-progress"></p>
+            <div class="movement-panels">
+              <section class="movement-panel">
+                <h2 id="movementLogTitle">Log activity</h2>
+                <form id="movementParseForm" class="movement-inline">
+                  <label for="movementPhrase" class="sr-only">Describe your activity</label>
+                  <input maxlength="160" id="movementPhrase" placeholder="Walked 2.5 km in 30 minutes." required />
+                  <button class="btn btn-secondary btn-small">Fill details</button>
+                </form>
+                <div class="movement-inline" id="movementPresets" aria-label="Fill from preset"></div>
+                <form id="movementLogForm">
+                  <div class="movement-fields">
+                    <label>Activity <select id="movementType"><option>Walk</option><option>Run</option><option>Cycle</option><option>Exercise</option><option>Custom</option></select></label>
+                    <label id="movementCustomLabel" hidden>Activity name <input id="movementCustomName" maxlength="40" /></label>
+                    <label>Date <input id="movementDate" type="date" required /></label>
+                    <label>Distance (km) <input id="movementKm" type="number" min="0" max="10000" step="0.01" placeholder="—" /></label>
+                    <label>Duration (min) <input id="movementMinutes" type="number" min="0" max="10080" step="any" placeholder="—" /></label>
+                    <label class="movement-note">Note <input id="movementNote" maxlength="160" /></label>
+                  </div>
+                  <div class="movement-inline">
+                    <button id="movementSave" class="btn btn-primary btn-small">Log activity</button>
+                    <button type="button" id="movementCancelEdit" class="btn btn-secondary btn-small" hidden>Cancel edit</button>
+                    <button type="button" id="movementSavePreset" class="btn btn-secondary btn-small">Save as preset</button>
+                  </div>
+                </form>
+                <p id="movementStatus" role="status"></p>
+                <button type="button" id="movementUndo" class="btn btn-secondary btn-small" hidden>Undo</button>
+              </section>
+              <section class="movement-panel">
+                <h2>Timer</h2>
+                <output id="movementElapsed" aria-label="Elapsed time">00:00:00</output>
+                <div class="movement-inline">
+                  <button id="movementTimer" type="button" class="btn btn-primary btn-small">Start</button>
+                  <button id="movementUseTimer" type="button" class="btn btn-secondary btn-small" disabled>Use time</button>
+                  <button id="movementClearTimer" type="button" class="btn btn-secondary btn-small" disabled>Clear</button>
+                </div>
+                <form id="movementGoalsForm">
+                  <h2>Distance goals</h2>
+                  <div class="movement-fields">
+                    <label>Daily (km) <input id="movementDaily" type="number" min=".1" max="200" step=".01" required /></label>
+                    <label>Weekly (km) <input id="movementWeekly" type="number" min=".1" max="1400" step=".01" required /></label>
+                  </div>
+                  <button class="btn btn-secondary btn-small">Save goals</button>
+                </form>
+                <label class="movement-anchor-label">Link a Little Anchor <select id="movementAnchor"></select></label>
+              </section>
+              <section class="movement-panel">
+                <h2>This week</h2><p id="movementWeeklyTotal"></p>
+                <div id="movementTrend" class="movement-trend" aria-label="Distance by day"></div>
+              </section>
+              <section class="movement-panel">
+                <div class="movement-month-head">
+                  <button type="button" class="btn btn-secondary btn-small" id="movementPrevMonth" aria-label="Previous month">‹</button>
+                  <h2 id="movementMonth"></h2>
+                  <button type="button" class="btn btn-secondary btn-small" id="movementNextMonth" aria-label="Next month">›</button>
+                </div>
+                <div id="movementHeatmap" class="movement-heatmap" aria-label="Distance by date"></div>
+                <p id="movementMilestone"></p>
+              </section>
+            </div>
+            <section class="movement-panel movement-history-panel"><h2>Activity history</h2><div id="movementHistory"></div></section>
+          </div>
+        </section>
+        <footer class="page-foot">
+          <span class="page-foot-brand" aria-label="Dear Me">
+            <span aria-hidden="true">Dear Me</span>
+            <svg class="foot-spark" viewBox="0 0 100 100" aria-hidden="true"><use href="#i-spark-grad"></use></svg>
+          </span>
+          <span class="page-foot-mid">Stored privately in this browser</span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Compact mobile navigation -->
+  <nav class="mobile-nav" aria-label="Pages">
+    <a class="is-active" href="#/today" data-page="today" aria-label="Today" aria-current="page">
+      <svg class="ico"><use href="#i-sun"></use></svg><span>Today</span>
+    </a>
+    <a href="#/planner" data-page="planner" aria-label="Planner">
+      <svg class="ico"><use href="#i-calendar"></use></svg><span>Planner</span>
+    </a>
+    <a href="#/care" data-page="care" aria-label="Everyday care">
+      <svg class="ico"><use href="#i-heart"></use></svg><span>Care</span>
+    </a>
+    <a href="#/money" data-page="money" aria-label="Money">
+      <svg class="ico"><use href="#i-wallet"></use></svg><span>Money</span>
+    </a>
+    <a href="#/notes" data-page="notes" aria-label="Little notes">
+      <svg class="ico"><use href="#i-mail"></use></svg><span>Letter</span>
+    </a>
+  </nav>
+
+  <!-- Row context menu -->
+  <div class="context-menu" id="rowMenu" role="menu" aria-label="Plan options" hidden></div>
+
+  <!-- Add to our day -->
+  <div class="modal-backdrop" id="addModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="addTitle">
+      <button class="modal-close" type="button" data-close aria-label="Close">
+        <svg class="ico"><use href="#i-x"></use></svg>
+      </button>
+      <h2 id="addTitle">Add to our day</h2>
+      <form id="addForm" novalidate>
+        <label class="field">
+          <span id="addNameLabel">What is it?</span>
+          <input id="addName" name="name" type="text" maxlength="58" placeholder="e.g. Walk for gelato" autocomplete="off" required />
+        </label>
+        <div class="planner-add-fields" id="plannerAddFields" hidden>
+          <label class="field"><span>Date</span><input type="date" id="addPlanDate" required /></label>
+          <label class="field"><span>Duration</span><select id="addPlanDuration"></select></label>
+          <label class="field" id="plannerRepeatField" hidden>
+            <span>Repeat</span>
+            <select id="addPlanRepeat">
+              <option value="1">Once</option><option value="4">Weekly · 4 occurrences</option>
+              <option value="8">Weekly · 8 occurrences</option><option value="12">Weekly · 12 occurrences</option>
+              <option value="daily">Daily · 3 weeks</option><option value="weekdays">Every weekday · 6 weeks</option>
+              <option value="monthly">Monthly · 12 months</option>
+            </select>
+          </label>
+          <label class="planner-repeat-edit" id="plannerRepeatEdit" hidden>
+            <input type="checkbox" id="addEditFollowing" /> <span>Apply to this plan and its remaining repeats</span>
+          </label>
+        </div>
+        <div class="planner-extra-fields" id="plannerExtraFields" hidden>
+          <label class="field"><span>Category</span>
+            <select id="addPlanCategory">
+              <option value="work">Work</option><option value="health">Health</option><option value="home">Home</option>
+              <option value="social">Social</option><option value="rest">Rest</option><option value="learn">Learning</option>
+              <option value="personal" selected>Personal</option>
+            </select>
+          </label>
+          <label class="field"><span>Priority</span>
+            <select id="addPlanPriority"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option></select>
+          </label>
+          <label class="field"><span>Energy</span>
+            <select id="addPlanEnergy"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select>
+          </label>
+          <label class="field"><span>Reminder</span>
+            <select id="addPlanReminder">
+              <option value="" selected>Auto</option><option value="-1">None</option><option value="0">At start</option>
+              <option value="5">5 min before</option><option value="10">10 min before</option><option value="15">15 min before</option>
+              <option value="30">30 min before</option><option value="60">1 hour before</option>
+            </select>
+          </label>
+          <label class="field planner-extra-notes"><span>Notes <em>optional</em></span>
+            <textarea id="addPlanNotes" rows="2" maxlength="600" placeholder="Anything to remember" autocomplete="off"></textarea>
+          </label>
+        </div>
+        <div id="poppyAddOptions" hidden>
+          <div class="add-chips add-ideas" role="group" aria-label="Plan ideas">
+            <button class="chip-btn" type="button" data-plan-idea="Coffee break">Coffee break</button>
+            <button class="chip-btn" type="button" data-plan-idea="Walk for gelato">Gelato walk</button>
+            <button class="chip-btn" type="button" data-plan-idea="Read a chapter">Read a chapter</button>
+          </div>
+          <fieldset class="add-clock-field">
+            <legend>Start time</legend>
+            <div class="add-clock-layout">
+              <div class="add-clock-controls">
+                <div class="add-clock-readout">
+                  <div class="add-clock-parts" role="group" aria-label="Time to edit">
+                    <button type="button" data-clock-mode="hour" aria-label="Set hour" aria-pressed="true">4</button>
+                    <span aria-hidden="true">:</span>
+                    <button type="button" data-clock-mode="minute" aria-label="Set minutes" aria-pressed="false">30</button>
+                  </div>
+                  <div class="add-chips add-clock-period" role="group" aria-label="AM or PM">
+                    <button class="chip-btn" type="button" data-clock-period="am" aria-pressed="false">AM</button>
+                    <button class="chip-btn" type="button" data-clock-period="pm" aria-pressed="true">PM</button>
+                  </div>
+                </div>
+                <div class="add-chips add-time-shortcuts" role="group" aria-label="Suggested start times">
+                  <button class="chip-btn" type="button" data-clock-time="12:00" aria-pressed="false">Noon</button>
+                  <button class="chip-btn" type="button" data-clock-time="15:00" aria-pressed="false">3 pm</button>
+                  <button class="chip-btn" type="button" data-clock-time="18:00" aria-pressed="false">6 pm</button>
+                </div>
+                <details id="addExactDetails">
+                  <summary>Enter an exact time</summary>
+                  <label class="field">
+                    <span class="sr-only">Exact start time</span>
+                    <input id="addExactTime" type="time" value="16:30" required />
+                  </label>
+                </details>
+              </div>
+              <div class="add-dial-area">
+                <div class="add-dial" id="addDial" role="group" aria-label="Choose an hour">
+                  <div class="add-dial-ticks" aria-hidden="true"></div>
+                  <div class="add-dial-hand" aria-hidden="true"></div>
+                  <span class="add-dial-pin" aria-hidden="true"></span>
+                  <div id="addDialButtons"></div>
+                </div>
+                <p id="addDialCaption" class="add-dial-caption">Choose an hour</p>
+              </div>
+            </div>
+          </fieldset>
+          <div class="add-plan-preview" aria-label="Timeline preview">
+            <time id="addPreviewTime" datetime="16:30">4:30 pm</time>
+            <svg class="ico" aria-hidden="true"><use href="#i-sparkles"></use></svg>
+            <strong id="addPreviewName">Your plan</strong>
+          </div>
+        </div>
+        <div class="field-row" id="addSharedFields">
+          <label class="field field-time">
+            <span>Time</span>
+            <input id="addTime" name="time" type="time" value="16:30" required />
+          </label>
+          <fieldset class="field field-who">
+            <legend>Who is it for?</legend>
+            <div class="who-picker">
+              <label><input type="radio" name="owner" value="us" checked /><span><svg class="ico ico-fill"><use href="#i-heart-fill"></use></svg>Together</span></label>
+              <label><input type="radio" name="owner" value="tany" /><span><img src="public/art/avatar-tany.jpg" alt="" />Tany</span></label>
+            </div>
+          </fieldset>
+        </div>
+        <div class="planner-availability" id="plannerAvailability" hidden>
+          <label class="planner-window">
+            <span class="sr-only">Time window</span>
+            <select id="addTimeWindow">
+              <option value="all">Any time of day</option>
+              <option value="morning">Morning</option>
+              <option value="afternoon">Afternoon</option>
+              <option value="evening">Evening</option>
+            </select>
+          </label>
+          <button class="btn btn-secondary btn-small" type="button" id="addFindTime"><svg class="ico"><use href="#i-clock"></use></svg><span>Find a time</span></button>
+          <div class="add-chips" id="addPlanSuggestions" aria-label="Available times" role="group"></div>
+          <p id="addSuggestionStatus" class="planner-status" role="status"></p>
+        </div>
+        <p id="addPlanConflict" class="planner-conflict" role="status" hidden></p>
+        <p class="form-error" id="addError" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button class="btn btn-ghost-plain" type="button" id="plannerDelete" hidden>Remove plan</button>
+          <button class="btn btn-ghost-plain" type="button" data-close>Cancel</button>
+          <button class="btn btn-primary" type="submit">
+            <span id="addSubmitLabel">Add to our day</span>
+            <svg class="ico"><use href="#i-arrow-right"></use></svg>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <button class="modal-close" type="button" data-close aria-label="Close">
+        <svg class="ico"><use href="#i-x"></use></svg>
+      </button>
+      <h2 id="settingsTitle">Make it yours</h2>
+      <p class="modal-sub">Both profiles and their shared records are stored in this browser.</p>
+
+      <div class="settings-block">
+        <p class="settings-label">Whose view is open?</p>
+        <div class="view-cards">
+          <button class="view-card" type="button" data-settings-view="poppy">
+            <img src="public/art/avatar-poppy.jpg" alt="" />
+            <span><strong>Poppy’s view</strong></span>
+            <span class="view-radio" aria-hidden="true"></span>
+          </button>
+          <button class="view-card" type="button" data-settings-view="tany">
+            <img src="public/art/avatar-tany.jpg" alt="" />
+            <span><strong>Tany’s view</strong></span>
+            <span class="view-radio" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+
+      <label class="switch-row" for="gentleToggle">
+        <span><strong>Gentle motion</strong><small>Reduce animations.</small></span>
+        <input id="gentleToggle" type="checkbox" />
+        <span class="switch" aria-hidden="true"></span>
+      </label>
+
+      <div class="settings-reset" id="settingsResetBlock">
+        <div class="settings-reset-main">
+          <div><strong>Start fresh</strong><small>Clears saved plans, anchors, edits, care logs and progress photos.</small></div>
+          <button class="btn btn-secondary btn-small" type="button" data-action="reset" id="resetStartBtn" aria-controls="settingsResetConfirm" aria-expanded="false">
+            <svg class="ico"><use href="#i-reset"></use></svg>
+            <span>Start fresh</span>
+          </button>
+        </div>
+        <div class="settings-reset-confirm" id="settingsResetConfirm" hidden>
+          <p class="settings-reset-warn">Clear both profiles, shared plans, money, care logs and private photos? Export a backup first if you want to keep them.</p>
+          <div class="settings-reset-actions">
+            <button class="btn btn-ghost-plain btn-small" type="button" id="resetCancelBtn">Cancel</button>
+            <button class="btn btn-danger btn-small" type="button" id="resetConfirmBtn">Yes, start fresh</button>
+          </div>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div><strong>Backup and restore</strong><small>Includes both profiles, shared records and private photos. Keep the file somewhere private.</small></div>
+        <div>
+          <button type="button" class="btn btn-secondary btn-small" id="backupExport">Export backup</button>
+          <button type="button" class="btn btn-secondary btn-small" id="backupImport">Restore backup</button>
+          <input id="backupFile" type="file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <p id="backupStatus" role="status"></p>
+    </div>
+  </div>
+
+  <!-- Command palette -->
+  <div class="palette-backdrop" id="paletteModal" hidden>
+    <div class="palette" role="dialog" aria-modal="true" aria-label="Search and quick actions">
+      <div class="palette-input-wrap">
+        <svg class="ico"><use href="#i-search"></use></svg>
+        <input id="paletteInput" type="text" placeholder="Search or jump to…" autocomplete="off" spellcheck="false" />
+        <kbd>Esc</kbd>
+      </div>
+      <div class="palette-results" id="paletteResults" role="listbox" aria-label="Quick actions"></div>
+      <div class="palette-foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> to move</span>
+        <span><kbd>↵</kbd> to open</span>
+        <span><kbd>Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Today dashboard customization -->
+  <div class="modal-backdrop" id="dashModal" hidden>
+    <div class="modal dash-modal" role="dialog" aria-modal="true" aria-labelledby="dashModalTitle">
+      <button class="modal-close" type="button" data-close aria-label="Close">
+        <svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <p class="eyebrow" id="dashModalEyebrow">Poppy’s Today view</p>
+      <h2 id="dashModalTitle">Customize dashboard</h2>
+      <p class="modal-sub">Show, hide or reorder sections on Today. Detailed pages stay untouched.</p>
+      <ul class="care-list" id="dashWidgetList"></ul>
+      <div class="dash-modal-foot">
+        <button class="btn btn-secondary btn-small" type="button" id="dashResetBtn"><svg class="ico"><use href="#i-reset"></use></svg><span>Restore defaults</span></button>
+        <button class="btn btn-ghost-plain btn-small" type="button" id="dashOpenCareCust">Customize Care cards…</button>
+      </div>
+    </div>
+  </div>
+
+      <!-- Everyday care customization -->
+    <div class="modal-backdrop" id="careModal" hidden>
+      <div class="modal care-modal" role="dialog" aria-modal="true" aria-labelledby="careTitle">
+        <button class="modal-close" type="button" data-close aria-label="Close">
+          <svg class="ico" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+        <header class="care-modal-head">
+          <p class="eyebrow" id="careModalEyebrow">Poppy’s Everyday care</p>
+          <h2 id="careTitle">Make Everyday Care yours</h2>
+          <p class="modal-sub">Show, hide, resize and rearrange widgets. Saved for each profile on this device; hiding a tracker keeps its history.</p>
+        </header>
+        <div class="care-modal-body">
+          <section class="care-pane care-preview-pane" aria-labelledby="carePreviewTitle">
+            <h3 id="carePreviewTitle">Live layout preview</h3>
+            <div class="care-preview" id="carePreview"></div>
+            <p class="care-preview-note">Drag on the dashboard or use the arrows here. Expanded takes two columns.</p>
+            <div class="care-preview-actions">
+              <button class="btn btn-secondary btn-small" type="button" id="careResetBtn"><svg class="ico"><use href="#i-reset"></use></svg><span>Restore defaults</span></button>
+            </div>
+          </section>
+          <section class="care-pane care-controls-pane" aria-label="Everyday care settings">
+            <h3>Your trackers</h3>
+            <ul class="care-list" id="careList"></ul>
+            <h3 id="careTargetsTitle">Targets &amp; capacities</h3>
+            <div class="care-targets" id="careTargets"></div>
+            <h3 id="careCustomTitle">Create a custom tracker</h3>
+            <form class="care-custom-form" id="careCustomForm" novalidate>
+              <label><span>Name</span><input type="text" id="careCustomName" maxlength="28" placeholder="e.g. Evening walk" autocomplete="off" /></label>
+              <label><span>Type</span>
+                <select id="careCustomType">
+                  <option value="yesno">Yes / no check-in</option>
+                  <option value="counter">Counter</option>
+                  <option value="quantity">Quantity</option>
+                  <option value="duration">Duration (minutes)</option>
+                  <option value="slider">Slider (1–10)</option>
+                  <option value="rating">Rating (1–5)</option>
+                  <option value="notes">Personal notes</option>
+                </select>
+              </label>
+              <label><span>Unit (optional)</span><input type="text" id="careCustomUnit" maxlength="10" placeholder="e.g. cups" autocomplete="off" /></label>
+              <label><span>Daily target (optional)</span><input type="number" id="careCustomTarget" min="0" max="100000" step="1" placeholder="0" /></label>
+              <label><span>Icon</span>
+                <select id="careCustomIcon">
+                  <option value="i-sparkles">Sparkles</option>
+                  <option value="i-heart">Heart</option>
+                  <option value="i-leaf">Leaf</option>
+                  <option value="i-sun">Sun</option>
+                  <option value="i-book">Book</option>
+                  <option value="i-droplet">Droplet</option>
+                  <option value="i-moon">Moon</option>
+                  <option value="i-pill">Pill</option>
+                  <option value="i-activity">Activity</option>
+                  <option value="i-pen">Pen</option>
+                  <option value="i-coffee">Coffee</option>
+                  <option value="i-scale">Scale</option>
+                </select>
+              </label>
+              <label><span>Accent</span>
+                <select id="careCustomColor">
+                  <option value="plum">Plum</option>
+                  <option value="sage">Sage</option>
+                  <option value="rose">Rose</option>
+                  <option value="sky">Sky</option>
+                  <option value="honey">Honey</option>
+                </select>
+              </label>
+              <p class="well-error" id="careCustomError" hidden></p>
+              <button class="btn btn-primary btn-small" type="submit"><svg class="ico"><use href="#i-plus"></use></svg><span>Add tracker</span></button>
+            </form>
+            <div id="careCustomList"></div>
+            <h3>Share with <span id="careShareWho">Tany</span></h3>
+            <div class="care-share" id="careShare"></div>
+            <p class="care-privacy" id="carePrivacy"></p>
+          </section>
+        </div>
+      </div>
+    </div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button class="toast-undo" type="button" id="toastUndo" hidden>Undo</button></div>
+  <div class="burst" id="burst" aria-hidden="true"></div>
+  <link rel="stylesheet" href="planner.css" />
+  <link rel="stylesheet" href="movement.css" />
+  <script src="planner.js"></script>
+  <script src="movement.js"></script>
+  <link rel="stylesheet" href="mood-studio.css" />
+  <script src="mood-studio.js"></script>
+  <link rel="stylesheet" href="body-progress.css">
+  <script src="body-progress.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "dearmee-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright QA scripts for the Dear Me. 2027 dashboard (uses the locally installed Chrome).",
+  "scripts": {
+    "shots": "node shots.js",
+    "interactions": "node interactions.js",
+    "planner": "node planner.js",
+    "planner-pro": "node planner-pro.js",
+    "planner-shots": "node planner-shots.js",
+    "money": "node money.js",
+    "weight": "node weight.js",
+    "audit": "node audit.js",
+    "responsive": "node responsive.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.0"
+  }
+}

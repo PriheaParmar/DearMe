@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dear Me — opening Planner</title>
+  <link rel="icon" type="image/png" sizes="256x256" href="public/brand/favicon.png" />
+  <meta http-equiv="refresh" content="0; url=index.html#/planner" />
+  <script>location.replace("index.html" + location.search + "#/planner");</script>
+  <style>
+    @font-face { font-family: "Fraunces"; src: url("public/fonts/fraunces-normal-300-700.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
+    @font-face { font-family: "DM Mono"; src: url("public/fonts/dm-mono-normal-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: grid; place-items: center;
+      background:
+        radial-gradient(60% 55% at 84% 8%, rgba(255, 214, 190, .85) 0%, rgba(255, 214, 190, 0) 62%),
+        radial-gradient(60% 55% at 10% 94%, rgba(187, 152, 238, .6) 0%, rgba(187, 152, 238, 0) 62%),
+        #f3ecfb;
+      color: #2b1546; font-family: "Segoe UI", system-ui, sans-serif; text-align: center;
+    }
+    main { padding: 24px; }
+    .lockup { display: inline-flex; align-items: center; gap: 13px; text-align: left; }
+    .mark { width: 48px; height: 48px; filter: drop-shadow(0 14px 18px rgba(74, 38, 130, .3)); }
+    .wordmark {
+      display: flex; align-items: center;
+      font-family: "Fraunces", Georgia, serif; font-weight: 560; font-size: 33px; letter-spacing: -.042em; line-height: 1;
+    }
+    .wordmark .spark { width: 21px; height: 21px; margin: 2px 0 0 1px; filter: drop-shadow(0 4px 6px rgba(200, 110, 80, .3)); }
+    .swash { display: block; width: 146px; height: 10px; margin: 3px 0 0 2px; color: #ef9d7a; overflow: visible; }
+    h1 { margin: 34px 0 0; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
+    p { margin: 8px 0 0; font-size: 14px; color: #6d5a85; }
+    a { color: #6b3cb5; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="lockup">
+      <img class="mark" src="public/brand/logo-mark.svg" alt="" width="48" height="48" />
+      <div>
+        <div class="wordmark" aria-label="Dear Me">
+          <span aria-hidden="true">Dear Me</span>
+          <svg class="spark" viewBox="0 0 100 100" aria-hidden="true">
+            <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f66d9"/><stop offset=".46" stop-color="#c88ae0"/><stop offset="1" stop-color="#ffb58f"/></linearGradient></defs>
+            <path d="M50 4C54.5 31 69 45.5 96 50C69 54.5 54.5 69 50 96C45.5 69 31 54.5 4 50C31 45.5 45.5 31 50 4Z" fill="url(#sg)"/>
+          </svg>
+        </div>
+        <svg class="swash" viewBox="0 0 146 10" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M2 6.5C 22 2.4 38 8.6 60 5C 82 1.8 104 7 130 4.6C 138 3.8 143 4.2 145 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <h1>Opening Planner…</h1>
+    <p>If nothing happens, <a href="index.html#/planner">open Dear Me — Planner</a>.</p>
+  </main>
+</body>
+</html>

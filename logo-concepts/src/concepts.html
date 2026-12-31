@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Dear Me. 2027 — logo concepts</title>
+<link rel="stylesheet" href="logo.css" />
+<style>
+  html, body { width: 1200px; height: auto; overflow: visible; }
+  .cards { display: flex; flex-direction: column; }
+</style>
+</head>
+<body>
+
+<!-- Shared vector assets -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="g-seal" cx="34%" cy="26%" r="86%">
+      <stop offset="0" stop-color="#9c6eda" />
+      <stop offset=".5" stop-color="#643399" />
+      <stop offset="1" stop-color="#391866" />
+    </radialGradient>
+    <radialGradient id="g-seal-cream" cx="34%" cy="26%" r="86%">
+      <stop offset="0" stop-color="#fffaf2" />
+      <stop offset=".58" stop-color="#f7e5ce" />
+      <stop offset="1" stop-color="#e0c09f" />
+    </radialGradient>
+    <linearGradient id="g-spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8560d6" />
+      <stop offset=".46" stop-color="#c486d8" />
+      <stop offset="1" stop-color="#ffb089" />
+    </linearGradient>
+    <linearGradient id="g-navy" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e2859" />
+      <stop offset="1" stop-color="#0c1434" />
+    </linearGradient>
+    <linearGradient id="g-bloom" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#cfb3f8" />
+      <stop offset="1" stop-color="#8f6cdb" />
+    </linearGradient>
+    <linearGradient id="g-env" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffaf2" />
+      <stop offset="1" stop-color="#f8e8d5" />
+    </linearGradient>
+
+    <symbol id="spark" viewBox="-50 -50 100 100">
+      <path d="M0-46C5-17 17-5 46 0C17 5 5 17 0 46C-5 17-17 5-46 0C-17-5-5-17 0-46Z" fill="currentColor" />
+    </symbol>
+    <symbol id="sparkGrad" viewBox="-50 -50 100 100">
+      <path d="M0-46C5-17 17-5 46 0C17 5 5 17 0 46C-5 17-17 5-46 0C-17-5-5-17 0-46Z" fill="url(#g-spark)" />
+    </symbol>
+    <symbol id="heart" viewBox="-24 -24 48 48">
+      <path d="M0 18C-6 12-20 3-20-8C-20-15-15-19-9-19C-4-19-1-16 0-12C1-16 4-19 9-19C15-19 20-15 20-8C20 3 6 12 0 18Z" fill="currentColor" />
+    </symbol>
+
+    <!-- Scalloped wax seal, plum -->
+    <symbol id="sealA" viewBox="0 0 216 216">
+      <path d="M211.4,108.0 L211.2,110.3 L210.7,112.5 L209.9,114.7 L208.8,116.8 L207.6,118.9 L206.3,120.9 L205.0,122.9 L203.9,124.9 L203.0,126.9 L202.3,128.9 L201.9,131.0 L201.7,133.1 L201.8,135.3 L202.0,137.6 L202.3,140.0 L202.5,142.4 L202.7,144.8 L202.6,147.2 L202.3,149.5 L201.7,151.7 L200.7,153.7 L199.4,155.6 L197.9,157.3 L196.1,158.8 L194.1,160.3 L192.1,161.6 L190.1,162.8 L188.1,164.1 L186.3,165.4 L184.7,166.9 L183.3,168.5 L182.2,170.2 L181.2,172.2 L180.3,174.2 L179.5,176.4 L178.7,178.7 L177.9,181.0 L176.9,183.2 L175.7,185.2 L174.3,187.1 L172.7,188.6 L170.9,189.9 L168.8,191.0 L166.6,191.7 L164.3,192.2 L161.9,192.6 L159.5,192.9 L157.2,193.1 L154.9,193.5 L152.8,194.0 L150.7,194.7 L148.8,195.6 L147.1,196.8 L145.3,198.2 L143.7,199.7 L142.0,201.4 L140.3,203.1 L138.5,204.7 L136.6,206.2 L134.6,207.4 L132.6,208.4 L130.4,208.9 L128.1,209.2 L125.8,209.0 L123.5,208.6 L121.2,208.0 L118.9,207.3 L116.6,206.5 L114.4,205.7 L112.2,205.1 L110.1,204.7 L108.0,204.6 L105.9,204.7 L103.8,205.1 L101.6,205.7 L99.4,206.5 L97.1,207.3 L94.8,208.0 L92.5,208.6 L90.2,209.0 L87.9,209.2 L85.6,208.9 L83.4,208.4 L81.4,207.4 L79.4,206.2 L77.5,204.7 L75.7,203.1 L74.0,201.4 L72.3,199.7 L70.7,198.2 L68.9,196.8 L67.2,195.6 L65.3,194.7 L63.2,194.0 L61.1,193.5 L58.9,193.1 L56.5,192.9 L54.1,192.6 L51.7,192.2 L49.4,191.7 L47.2,191.0 L45.1,189.9 L43.3,188.6 L41.7,187.1 L40.3,185.2 L39.1,183.2 L38.1,181.0 L37.3,178.7 L36.5,176.4 L35.7,174.2 L34.8,172.2 L33.8,170.2 L32.7,168.5 L31.3,166.9 L29.7,165.4 L27.9,164.1 L25.9,162.8 L23.9,161.6 L21.9,160.3 L19.9,158.9 L18.1,157.3 L16.6,155.6 L15.3,153.7 L14.3,151.7 L13.7,149.5 L13.4,147.2 L13.3,144.8 L13.5,142.4 L13.7,140.0 L14.0,137.6 L14.2,135.3 L14.3,133.1 L14.1,131.0 L13.7,128.9 L13.0,126.9 L12.1,124.9 L11.0,122.9 L9.7,120.9 L8.4,118.9 L7.2,116.8 L6.1,114.7 L5.3,112.5 L4.8,110.3 L4.6,108.0 L4.8,105.7 L5.3,103.5 L6.1,101.3 L7.2,99.2 L8.4,97.1 L9.7,95.1 L11.0,93.1 L12.1,91.1 L13.0,89.1 L13.7,87.1 L14.1,85.0 L14.3,82.9 L14.2,80.7 L14.0,78.4 L13.7,76.0 L13.5,73.6 L13.3,71.2 L13.4,68.8 L13.7,66.5 L14.3,64.3 L15.3,62.3 L16.6,60.4 L18.1,58.7 L19.9,57.1 L21.9,55.7 L23.9,54.4 L25.9,53.2 L27.9,51.9 L29.7,50.6 L31.3,49.1 L32.7,47.5 L33.8,45.8 L34.8,43.8 L35.7,41.8 L36.5,39.6 L37.3,37.3 L38.1,35.0 L39.1,32.8 L40.3,30.8 L41.7,28.9 L43.3,27.4 L45.1,26.1 L47.2,25.0 L49.4,24.3 L51.7,23.8 L54.1,23.4 L56.5,23.1 L58.8,22.9 L61.1,22.5 L63.2,22.0 L65.3,21.3 L67.2,20.4 L68.9,19.2 L70.7,17.8 L72.3,16.3 L74.0,14.6 L75.7,12.9 L77.5,11.3 L79.4,9.8 L81.4,8.6 L83.4,7.6 L85.6,7.1 L87.9,6.8 L90.2,7.0 L92.5,7.4 L94.8,8.0 L97.1,8.7 L99.4,9.5 L101.6,10.3 L103.8,10.9 L105.9,11.3 L108.0,11.4 L110.1,11.3 L112.2,10.9 L114.4,10.3 L116.6,9.5 L118.9,8.7 L121.2,8.0 L123.5,7.4 L125.8,7.0 L128.1,6.8 L130.4,7.1 L132.6,7.6 L134.6,8.6 L136.6,9.8 L138.5,11.3 L140.3,12.9 L142.0,14.6 L143.7,16.3 L145.3,17.8 L147.1,19.2 L148.8,20.4 L150.7,21.3 L152.8,22.0 L154.9,22.5 L157.1,22.9 L159.5,23.1 L161.9,23.4 L164.3,23.8 L166.6,24.3 L168.8,25.0 L170.9,26.1 L172.7,27.4 L174.3,28.9 L175.7,30.8 L176.9,32.8 L177.9,35.0 L178.7,37.3 L179.5,39.6 L180.3,41.8 L181.2,43.8 L182.2,45.8 L183.3,47.5 L184.7,49.1 L186.3,50.6 L188.1,51.9 L190.1,53.2 L192.1,54.4 L194.1,55.7 L196.1,57.2 L197.9,58.7 L199.4,60.4 L200.7,62.3 L201.7,64.3 L202.3,66.5 L202.6,68.8 L202.7,71.2 L202.5,73.6 L202.3,76.0 L202.0,78.4 L201.8,80.7 L201.7,82.9 L201.9,85.0 L202.3,87.1 L203.0,89.1 L203.9,91.1 L205.0,93.1 L206.3,95.1 L207.6,97.1 L208.8,99.2 L209.9,101.3 L210.7,103.5 L211.2,105.7 Z" fill="url(#g-seal)" />
+      <circle cx="108" cy="108" r="86" fill="none" stroke="#f7e9d6" stroke-opacity=".36" stroke-width="3.2" />
+      <circle cx="108" cy="108" r="78" fill="none" stroke="#f7e9d6" stroke-opacity=".26" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8" />
+      <path d="M108 55C112 85 126 99 156 108C126 117 112 131 108 161C104 131 90 117 60 108C90 99 104 85 108 55Z" fill="#fdf4e7" />
+      <g transform="translate(108 111) scale(.42)" fill="#6a389f"><path d="M0 18C-6 12-20 3-20-8C-20-15-15-19-9-19C-4-19-1-16 0-12C1-16 4-19 9-19C15-19 20-15 20-8C20 3 6 12 0 18Z" /></g>
+      <path d="M42 56 A82 82 0 0 1 84 30" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="7" stroke-linecap="round" />
+    </symbol>
+
+    <!-- Scalloped wax seal, cream (for dark surfaces) -->
+    <symbol id="sealLight" viewBox="0 0 216 216">
+      <path d="M211.4,108.0 L211.2,110.3 L210.7,112.5 L209.9,114.7 L208.8,116.8 L207.6,118.9 L206.3,120.9 L205.0,122.9 L203.9,124.9 L203.0,126.9 L202.3,128.9 L201.9,131.0 L201.7,133.1 L201.8,135.3 L202.0,137.6 L202.3,140.0 L202.5,142.4 L202.7,144.8 L202.6,147.2 L202.3,149.5 L201.7,151.7 L200.7,153.7 L199.4,155.6 L197.9,157.3 L196.1,158.8 L194.1,160.3 L192.1,161.6 L190.1,162.8 L188.1,164.1 L186.3,165.4 L184.7,166.9 L183.3,168.5 L182.2,170.2 L181.2,172.2 L180.3,174.2 L179.5,176.4 L178.7,178.7 L177.9,181.0 L176.9,183.2 L175.7,185.2 L174.3,187.1 L172.7,188.6 L170.9,189.9 L168.8,191.0 L166.6,191.7 L164.3,192.2 L161.9,192.6 L159.5,192.9 L157.2,193.1 L154.9,193.5 L152.8,194.0 L150.7,194.7 L148.8,195.6 L147.1,196.8 L145.3,198.2 L143.7,199.7 L142.0,201.4 L140.3,203.1 L138.5,204.7 L136.6,206.2 L134.6,207.4 L132.6,208.4 L130.4,208.9 L128.1,209.2 L125.8,209.0 L123.5,208.6 L121.2,208.0 L118.9,207.3 L116.6,206.5 L114.4,205.7 L112.2,205.1 L110.1,204.7 L108.0,204.6 L105.9,204.7 L103.8,205.1 L101.6,205.7 L99.4,206.5 L97.1,207.3 L94.8,208.0 L92.5,208.6 L90.2,209.0 L87.9,209.2 L85.6,208.9 L83.4,208.4 L81.4,207.4 L79.4,206.2 L77.5,204.7 L75.7,203.1 L74.0,201.4 L72.3,199.7 L70.7,198.2 L68.9,196.8 L67.2,195.6 L65.3,194.7 L63.2,194.0 L61.1,193.5 L58.9,193.1 L56.5,192.9 L54.1,192.6 L51.7,192.2 L49.4,191.7 L47.2,191.0 L45.1,189.9 L43.3,188.6 L41.7,187.1 L40.3,185.2 L39.1,183.2 L38.1,181.0 L37.3,178.7 L36.5,176.4 L35.7,174.2 L34.8,172.2 L33.8,170.2 L32.7,168.5 L31.3,166.9 L29.7,165.4 L27.9,164.1 L25.9,162.8 L23.9,161.6 L21.9,160.3 L19.9,158.9 L18.1,157.3 L16.6,155.6 L15.3,153.7 L14.3,151.7 L13.7,149.5 L13.4,147.2 L13.3,144.8 L13.5,142.4 L13.7,140.0 L14.0,137.6 L14.2,135.3 L14.3,133.1 L14.1,131.0 L13.7,128.9 L13.0,126.9 L12.1,124.9 L11.0,122.9 L9.7,120.9 L8.4,118.9 L7.2,116.8 L6.1,114.7 L5.3,112.5 L4.8,110.3 L4.6,108.0 L4.8,105.7 L5.3,103.5 L6.1,101.3 L7.2,99.2 L8.4,97.1 L9.7,95.1 L11.0,93.1 L12.1,91.1 L13.0,89.1 L13.7,87.1 L14.1,85.0 L14.3,82.9 L14.2,80.7 L14.0,78.4 L13.7,76.0 L13.5,73.6 L13.3,71.2 L13.4,68.8 L13.7,66.5 L14.3,64.3 L15.3,62.3 L16.6,60.4 L18.1,58.7 L19.9,57.1 L21.9,55.7 L23.9,54.4 L25.9,53.2 L27.9,51.9 L29.7,50.6 L31.3,49.1 L32.7,47.5 L33.8,45.8 L34.8,43.8 L35.7,41.8 L36.5,39.6 L37.3,37.3 L38.1,35.0 L39.1,32.8 L40.3,30.8 L41.7,28.9 L43.3,27.4 L45.1,26.1 L47.2,25.0 L49.4,24.3 L51.7,23.8 L54.1,23.4 L56.5,23.1 L58.8,22.9 L61.1,22.5 L63.2,22.0 L65.3,21.3 L67.2,20.4 L68.9,19.2 L70.7,17.8 L72.3,16.3 L74.0,14.6 L75.7,12.9 L77.5,11.3 L79.4,9.8 L81.4,8.6 L83.4,7.6 L85.6,7.1 L87.9,6.8 L90.2,7.0 L92.5,7.4 L94.8,8.0 L97.1,8.7 L99.4,9.5 L101.6,10.3 L103.8,10.9 L105.9,11.3 L108.0,11.4 L110.1,11.3 L112.2,10.9 L114.4,10.3 L116.6,9.5 L118.9,8.7 L121.2,8.0 L123.5,7.4 L125.8,7.0 L128.1,6.8 L130.4,7.1 L132.6,7.6 L134.6,8.6 L136.6,9.8 L138.5,11.3 L140.3,12.9 L142.0,14.6 L143.7,16.3 L145.3,17.8 L147.1,19.2 L148.8,20.4 L150.7,21.3 L152.8,22.0 L154.9,22.5 L157.1,22.9 L159.5,23.1 L161.9,23.4 L164.3,23.8 L166.6,24.3 L168.8,25.0 L170.9,26.1 L172.7,27.4 L174.3,28.9 L175.7,30.8 L176.9,32.8 L177.9,35.0 L178.7,37.3 L179.5,39.6 L180.3,41.8 L181.2,43.8 L182.2,45.8 L183.3,47.5 L184.7,49.1 L186.3,50.6 L188.1,51.9 L190.1,53.2 L192.1,54.4 L194.1,55.7 L196.1,57.2 L197.9,58.7 L199.4,60.4 L200.7,62.3 L201.7,64.3 L202.3,66.5 L202.6,68.8 L202.7,71.2 L202.5,73.6 L202.3,76.0 L202.0,78.4 L201.8,80.7 L201.7,82.9 L201.9,85.0 L202.3,87.1 L203.0,89.1 L203.9,91.1 L205.0,93.1 L206.3,95.1 L207.6,97.1 L208.8,99.2 L209.9,101.3 L210.7,103.5 L211.2,105.7 Z" fill="url(#g-seal-cream)" />
+      <circle cx="108" cy="108" r="86" fill="none" stroke="#7a4bb5" stroke-opacity=".32" stroke-width="3.2" />
+      <circle cx="108" cy="108" r="78" fill="none" stroke="#7a4bb5" stroke-opacity=".34" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8" />
+      <path d="M108 55C112 85 126 99 156 108C126 117 112 131 108 161C104 131 90 117 60 108C90 99 104 85 108 55Z" fill="#6a3aa4" />
+      <g transform="translate(108 111) scale(.42)" fill="#f39b79"><path d="M0 18C-6 12-20 3-20-8C-20-15-15-19-9-19C-4-19-1-16 0-12C1-16 4-19 9-19C15-19 20-15 20-8C20 3 6 12 0 18Z" /></g>
+      <path d="M42 56 A82 82 0 0 1 84 30" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="7" stroke-linecap="round" />
+    </symbol>
+
+    <!-- Postmark -->
+    <symbol id="postmark" viewBox="0 0 244 244">
+      <defs>
+        <path id="pmTop" d="M43.6 107.4 A80 80 0 0 1 200.4 107.4" />
+        <path id="pmBot" d="M42.0 135.2 A80 80 0 0 0 202.0 135.2" />
+      </defs>
+      <circle cx="122" cy="122" r="104" fill="none" stroke="currentColor" stroke-width="3.6" />
+      <circle cx="122" cy="122" r="96.5" fill="none" stroke="#9bafff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2.2 6.2" />
+      <circle cx="122" cy="122" r="57" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="2" />
+      <text font-family="DM Mono" font-size="13" font-weight="500" letter-spacing="2.6" fill="currentColor"><textPath href="#pmTop" startOffset="50%" text-anchor="middle">DEAR ME · 2027</textPath></text>
+      <text font-family="DM Mono" font-size="10.6" font-weight="500" letter-spacing="2" fill="currentColor"><textPath href="#pmBot" startOffset="50%" text-anchor="middle">A LITTLE LIFE, TOGETHER</textPath></text>
+      <rect x="37.5" y="117.5" width="9" height="9" rx="2.2" fill="#ef9072" transform="rotate(45 42 122)" />
+      <rect x="197.5" y="117.5" width="9" height="9" rx="2.2" fill="#9bafff" transform="rotate(45 202 122)" />
+      <use href="#spark" x="86" y="86" width="72" height="72" color="currentColor" />
+      <circle cx="122" cy="124" r="4.6" fill="#ef9072" />
+    </symbol>
+
+    <!-- Couple's interlocking-ring mark -->
+    <symbol id="ringMark" viewBox="0 0 240 240">
+      <rect x="8" y="8" width="224" height="224" rx="60" fill="url(#g-navy)" />
+      <rect x="15" y="15" width="210" height="210" rx="54" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2.5" />
+      <g transform="rotate(-10 120 120)" fill="none" stroke-linecap="round">
+        <circle cx="90" cy="120" r="45" stroke="#8ea6ff" stroke-width="23" />
+        <circle cx="150" cy="120" r="45" stroke="#c3a4f6" stroke-width="23" />
+        <path d="M96.3 75.4 A45 45 0 0 1 133.7 109.1" stroke="#8ea6ff" stroke-width="23" />
+      </g>
+      <circle cx="120" cy="120" r="23.5" fill="#101a41" />
+      <use href="#heart" x="105" y="106" width="30" height="30" color="#ffad94" />
+    </symbol>
+
+    <!-- Little heart + sparkle stamp -->
+    <symbol id="stampMark" viewBox="0 0 80 80">
+      <circle cx="40" cy="40" r="35" fill="none" stroke="currentColor" stroke-width="3.4" />
+      <circle cx="40" cy="40" r="28.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 5.4" opacity=".7" />
+      <use href="#spark" x="21" y="21" width="38" height="38" color="currentColor" />
+      <use href="#heart" x="32.5" y="32.5" width="15" height="15" color="#ee8b6e" />
+    </symbol>
+
+    <!-- Open envelope with a sparkle bloom -->
+    <symbol id="envBloom" viewBox="0 0 260 270">
+      <g transform="rotate(-5 130 150)">
+        <path d="M40 140 L130 62 L220 140 Z" fill="#e6d5ff" stroke="#48246f" stroke-width="5.5" stroke-linejoin="round" />
+        <path d="M40 140 L130 62 L220 140" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2.4" stroke-linejoin="round" transform="translate(0 7) scale(.97)" />
+        <g transform="translate(130 94) scale(1.52)">
+          <path d="M0-46C5-17 17-5 46 0C17 5 5 17 0 46C-5 17-17 5-46 0C-17-5-5-17 0-46Z" fill="url(#g-bloom)" stroke="#48246f" stroke-width="3.7" stroke-linejoin="round" />
+        </g>
+        <g transform="translate(191 58) scale(.6)">
+          <path d="M0-46C5-17 17-5 46 0C17 5 5 17 0 46C-5 17-17 5-46 0C-17-5-5-17 0-46Z" fill="#ffb99f" stroke="#48246f" stroke-width="6.5" stroke-linejoin="round" />
+        </g>
+        <g transform="translate(72 58) scale(.36)">
+          <path d="M0-46C5-17 17-5 46 0C17 5 5 17 0 46C-5 17-17 5-46 0C-17-5-5-17 0-46Z" fill="#ffd0b8" />
+        </g>
+        <circle cx="228" cy="104" r="4.6" fill="#ef8f72" />
+        <circle cx="34" cy="62" r="4" fill="#b79bea" />
+        <rect x="36" y="130" width="188" height="110" rx="16" fill="url(#g-env)" stroke="#48246f" stroke-width="5.5" />
+        <path d="M41 137 L130 200 L41 235 Z" fill="#fbeeda" />
+        <path d="M219 137 L130 200 L219 235 Z" fill="#fdf4e6" />
+        <path d="M41 138 L130 199 L219 138" fill="none" stroke="#48246f" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round" />
+        <path d="M52 142 L130 194 L208 142" fill="none" stroke="#dcc3a8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+        <use href="#heart" x="107" y="175" width="46" height="46" color="#ffad94" stroke="#48246f" stroke-width="5.5" />
+        <path d="M119 190 C 122 187 125 188 126 190" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round" />
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="cards">
+
+  <!-- ============================== 01 · Wax seal ============================== -->
+  <section class="card c1" id="c1">
+    <div class="bg"></div>
+    <div class="tag"><b>01</b><span>Wax seal</span></div>
+    <div class="stage">
+      <div class="lockup">
+        <svg class="seal-main" viewBox="0 0 216 216" aria-hidden="true"><use href="#sealA" /></svg>
+        <div class="wordcol">
+          <div class="wordrow"><span>Dear Me</span><span class="dot">.</span><span class="yr">2027</span></div>
+          <div class="caption">a little life, together</div>
+        </div>
+      </div>
+    </div>
+    <div class="kit">
+      <div class="tile light">
+        <svg class="mini-seal" viewBox="0 0 216 216" aria-hidden="true"><use href="#sealA" /></svg>
+        <span class="mini-word">Dear Me<span style="color:#ef9673">.</span></span>
+        <span class="mini-yr">2027</span>
+      </div>
+      <div class="tile dark sq"><svg viewBox="0 0 216 216" width="62" height="62" aria-hidden="true"><use href="#sealLight" /></svg></div>
+      <div class="tile creamline">
+        <svg viewBox="0 0 100 100" width="30" height="30" style="color:#7a4bb5;margin-right:2px" aria-hidden="true"><use href="#spark" width="100" height="100" /></svg>
+        <span class="mini-word">Dear Me<span style="color:#ef9673">.</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== 02 · Sparkle period ============================== -->
+  <section class="card c2" id="c2">
+    <div class="bg"></div>
+    <div class="bg dots"></div>
+    <div class="tag"><b>02</b><span>Sparkle period</span></div>
+    <div class="stage">
+      <div class="wordwrap">
+        <div class="wordrow">
+          <span>Dear Me</span>
+          <svg class="period-spark" viewBox="0 0 100 100" aria-hidden="true"><use href="#sparkGrad" width="100" height="100" /></svg>
+          <span class="yr">2027</span>
+        </div>
+        <svg class="swash" viewBox="0 0 620 32" aria-hidden="true">
+          <path d="M8 21 C 96 5 148 28 236 15 S 408 9 512 18 S 592 20 612 11" fill="none" stroke="#ef9d7a" stroke-width="6.5" stroke-linecap="round" />
+          <path d="M476 27 C 516 24 556 24 590 25" fill="none" stroke="#f4b69b" stroke-width="5" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div class="caption">A little life, together</div>
+    </div>
+    <div class="kit">
+      <div class="tile light">
+        <span class="mini-word">Dear Me</span>
+        <svg class="mini-spark" viewBox="0 0 100 100" aria-hidden="true"><use href="#sparkGrad" width="100" height="100" /></svg>
+        <span class="mini-yr">2027</span>
+      </div>
+      <div class="tile grad sq"><svg viewBox="0 0 100 100" width="46" height="46" style="color:#fff8f1" aria-hidden="true"><use href="#spark" width="100" height="100" /></svg></div>
+      <div class="tile dark sq"><svg viewBox="0 0 100 100" width="46" height="46" aria-hidden="true"><use href="#sparkGrad" width="100" height="100" /></svg></div>
+    </div>
+  </section>
+
+  <!-- ============================== 03 · Together mark ============================== -->
+  <section class="card c3" id="c3">
+    <div class="bg"></div>
+    <div class="tag"><b>03</b><span>Together mark</span></div>
+    <div class="stage">
+      <div class="lockup">
+        <svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><use href="#ringMark" /></svg>
+        <div class="wordcol">
+          <div class="wordrow"><span>Dear Me</span><span class="dot">.</span><span class="yr">2027</span></div>
+          <div class="caption">A little life, together</div>
+        </div>
+      </div>
+    </div>
+    <div class="kit">
+      <div class="tile navy">
+        <span class="mini-word">Dear Me<i>.</i></span>
+        <span class="mini-yr">2027</span>
+      </div>
+      <div class="tile light sq"><svg class="mini-mark" viewBox="0 0 240 240" aria-hidden="true"><use href="#ringMark" /></svg></div>
+      <div class="tile creamline">
+        <svg viewBox="0 0 240 240" width="46" height="46" aria-hidden="true"><use href="#ringMark" /></svg>
+        <span class="mini-word">Dear Me<i>.</i></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== 04 · Postmark ============================== -->
+  <section class="card c4" id="c4">
+    <div class="bg"></div>
+    <div class="tag"><b>04</b><span>Postmark</span></div>
+    <div class="stage">
+      <div class="lockup">
+        <svg class="post" viewBox="0 0 244 244" style="color:#101a3d" aria-hidden="true"><use href="#postmark" /></svg>
+        <div class="wordcol">
+          <div class="word">Dear Me<span class="dot">.</span></div>
+          <div class="meta"><span>Est. <b>2027</b></span><i></i><span>A little life, together</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="kit">
+      <div class="tile navy">
+        <span class="mini-word">Dear Me<i>.</i></span>
+        <span class="mini-mono">2027</span>
+      </div>
+      <div class="tile light sq"><svg class="mini-post" viewBox="0 0 244 244" style="color:#101a3d" aria-hidden="true"><use href="#postmark" /></svg></div>
+      <div class="tile creamline sq"><svg class="mini-spark" viewBox="0 0 100 100" aria-hidden="true"><use href="#sparkGrad" width="100" height="100" /></svg></div>
+    </div>
+  </section>
+
+  <!-- ============================== 05 · Signature ============================== -->
+  <section class="card c5" id="c5">
+    <div class="bg"></div>
+    <div class="bg margin"></div>
+    <div class="tag"><b>05</b><span>Signature</span></div>
+    <div class="stage">
+      <div class="sigwrap">
+        <span class="signame">Dear Me.</span>
+        <span class="yr">2027</span>
+        <svg class="swash" viewBox="0 0 690 110" aria-hidden="true">
+          <path d="M14 30 C 140 74 330 92 512 66 C 574 57 634 42 664 60 C 684 74 656 96 616 94 C 566 92 548 62 596 42 C 626 30 660 30 680 42" fill="none" stroke="#6b3fa0" stroke-width="7.5" stroke-linecap="round" />
+          <use href="#heart" x="662" y="20" width="36" height="36" color="#ee8b6e" transform="rotate(16 680 38)" />
+        </svg>
+      </div>
+      <div class="sub">
+        <svg class="stamp" viewBox="0 0 80 80" style="color:#6b3fa0" aria-hidden="true"><use href="#stampMark" /></svg>
+        <span class="caption">a little life, together</span>
+      </div>
+    </div>
+    <div class="kit">
+      <div class="tile light">
+        <span class="mini-word">Dear Me.</span>
+        <span class="mini-yr">2027</span>
+      </div>
+      <div class="tile plum sq"><svg class="mini-stamp" viewBox="0 0 80 80" style="color:#fff3e5" aria-hidden="true"><use href="#stampMark" /></svg></div>
+      <div class="tile creamline">
+        <svg viewBox="0 0 80 80" width="50" height="50" style="color:#6b3fa0" aria-hidden="true"><use href="#stampMark" /></svg>
+        <span class="mini-word">Dear Me.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== 06 · Envelope bloom ============================== -->
+  <section class="card c6" id="c6">
+    <div class="bg"></div>
+    <div class="tag"><b>06</b><span>Envelope bloom</span></div>
+    <div class="stage">
+      <div class="lockup">
+        <svg class="env" viewBox="0 0 260 270" aria-hidden="true"><use href="#envBloom" /></svg>
+        <div class="wordcol">
+          <div class="wordrow"><span>Dear Me</span><span class="dot">.</span><span class="yr">2027</span></div>
+          <div class="caption">sealed with a little love</div>
+        </div>
+      </div>
+    </div>
+    <div class="kit">
+      <div class="tile blush">
+        <svg class="mini-env" viewBox="0 0 260 270" aria-hidden="true"><use href="#envBloom" /></svg>
+        <span class="mini-word">Dear Me<i>.</i></span>
+        <span class="mini-yr">2027</span>
+      </div>
+      <div class="tile dark sq"><svg viewBox="0 0 260 270" width="62" height="64" aria-hidden="true"><use href="#envBloom" /></svg></div>
+      <div class="tile creamline">
+        <svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true"><use href="#sparkGrad" width="100" height="100" /></svg>
+        <span class="mini-word">Dear Me<i>.</i></span>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

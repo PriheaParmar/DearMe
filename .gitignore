@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+tools/qa/node_modules/
+
+# Build outputs
+dist/
+build/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+tmp/
+
+# Backup directories
+backup/
+*.zip
+
+# Screenshots (large, can be regenerated)
+screenshots/
+!screenshots/.gitkeep
+
+# Local development
+.env
+.env.local
+
+# Other project directories (not part of main app)
+dearme-couple/
+dearme-hosted/
+our-little-home/
+
+# Root-level files from other experiments
+body-progress.css
+body-progress.js
+mood-studio.css
+mood-studio.js
+tools/extract_characters.py

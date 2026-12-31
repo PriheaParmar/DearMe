@@ -1,0 +1,419 @@
+/* Dear Me. 2027 — logo concept cards (1200 × 1200) */
+@font-face { font-family: "Fraunces"; src: url("../../public/fonts/fraunces-normal-300-700.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Fraunces"; src: url("../../public/fonts/fraunces-italic-300-700.woff2") format("woff2"); font-weight: 300 700; font-style: italic; font-display: block; }
+@font-face { font-family: "Instrument Serif"; src: url("../../public/fonts/instrument-serif-normal-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Instrument Serif"; src: url("../../public/fonts/instrument-serif-italic-400.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: block; }
+@font-face { font-family: "Manrope"; src: url("../../public/fonts/manrope-normal-400-800.woff2") format("woff2"); font-weight: 400 800; font-style: normal; font-display: block; }
+@font-face { font-family: "Caveat"; src: url("../../public/fonts/caveat-normal-400-700.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: block; }
+@font-face { font-family: "DM Mono"; src: url("../../public/fonts/dm-mono-normal-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "DM Mono"; src: url("../../public/fonts/dm-mono-normal-500.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: block; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1200px; height: 1200px; overflow: hidden; }
+body {
+  font-family: "Manrope", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+.card {
+  position: relative;
+  width: 1200px;
+  height: 1200px;
+  padding: 62px 72px 58px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bg { position: absolute; inset: 0; pointer-events: none; }
+.tag {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: "DM Mono", monospace;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+  align-self: flex-start;
+}
+.tag b {
+  font-weight: 500;
+  padding: 5px 11px 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  font-size: 14px;
+  letter-spacing: .08em;
+  opacity: .85;
+}
+.stage {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.kit {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.tile {
+  height: 82px;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 26px;
+  white-space: nowrap;
+}
+.tile.sq { width: 82px; padding: 0; }
+.tile.light { background: #fffaf4; box-shadow: 0 16px 30px -20px rgba(40, 20, 70, .4), inset 0 0 0 1.5px rgba(70, 45, 110, .08); }
+.tile.dark { background: #2f1454; box-shadow: 0 16px 30px -18px rgba(30, 12, 60, .65); }
+.tile.creamline { background: transparent; box-shadow: inset 0 0 0 2px rgba(70, 40, 110, .2); }
+
+/* ============================== 01 · Wax seal ============================== */
+.c1 {
+  color: #3d1e68;
+  background:
+    radial-gradient(70% 55% at 84% 8%, rgba(214, 186, 246, .78) 0%, rgba(214, 186, 246, 0) 62%),
+    radial-gradient(60% 55% at 6% 96%, rgba(250, 203, 180, .72) 0%, rgba(250, 203, 180, 0) 60%),
+    #fcf6ee;
+}
+.c1 .tag { color: #7d5d9f; }
+.c1 .lockup { display: flex; align-items: center; gap: 26px; }
+.c1 .seal-main { width: 216px; height: 216px; flex: none; filter: drop-shadow(0 26px 26px rgba(64, 28, 112, .28)); }
+.c1 .wordrow {
+  display: flex;
+  align-items: flex-start;
+  font-family: "Fraunces", serif;
+  font-weight: 600;
+  font-size: 150px;
+  line-height: .88;
+  letter-spacing: -.04em;
+  color: #3d1e68;
+  white-space: nowrap;
+}
+.c1 .wordrow .dot { color: #ef9673; }
+.c1 .yr {
+  margin-left: 14px;
+  margin-top: 12px;
+  padding: 11px 21px 10px;
+  border-radius: 999px;
+  background: linear-gradient(140deg, #f9c3a8, #f09876);
+  color: #46225f;
+  font-family: "Manrope", sans-serif;
+  font-weight: 800;
+  font-size: 27px;
+  letter-spacing: .02em;
+  line-height: 1;
+  transform: rotate(3deg);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), 0 12px 18px -12px rgba(130, 65, 35, .5);
+}
+.c1 .caption {
+  margin-top: 16px;
+  font-family: "Caveat", cursive;
+  font-weight: 700;
+  font-size: 55px;
+  line-height: 1;
+  color: #8b64ae;
+  letter-spacing: .005em;
+}
+.c1 .tile .mini-word { font-family: "Fraunces", serif; font-weight: 600; font-size: 36px; color: #3d1e68; letter-spacing: -.03em; }
+.c1 .tile .mini-yr { background: #f4a98b; color: #46225f; font-family: "Manrope", sans-serif; font-weight: 800; font-size: 14px; padding: 5px 11px 4px; border-radius: 999px; }
+.c1 .tile .mini-seal { width: 56px; height: 56px; }
+
+/* ============================== 02 · Sparkle period ============================== */
+.c2 {
+  color: #2b1546;
+  background:
+    radial-gradient(62% 52% at 86% 10%, rgba(255, 205, 176, .92) 0%, rgba(255, 205, 176, 0) 62%),
+    radial-gradient(58% 52% at 8% 92%, rgba(190, 157, 238, .62) 0%, rgba(190, 157, 238, 0) 62%),
+    #f3ecfb;
+}
+.c2 .bg.dots {
+  background-image: radial-gradient(rgba(70, 40, 110, .22) 1.5px, transparent 1.6px);
+  background-size: 30px 30px;
+  -webkit-mask-image: radial-gradient(78% 64% at 50% 48%, transparent 44%, #000 100%);
+  mask-image: radial-gradient(78% 64% at 50% 48%, transparent 44%, #000 100%);
+  opacity: .55;
+}
+.c2 .tag { color: #6b5390; }
+.c2 .wordwrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+.c2 .wordrow {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  font-family: "Fraunces", serif;
+  font-weight: 540;
+  font-size: 184px;
+  line-height: .8;
+  letter-spacing: -.048em;
+  color: #2b1546;
+  white-space: nowrap;
+}
+.c2 .period-spark { width: 122px; height: 122px; margin-left: 16px; margin-bottom: 2px; flex: none; filter: drop-shadow(0 12px 18px rgba(224, 122, 80, .32)); }
+.c2 .yr {
+  position: absolute;
+  top: -66px;
+  right: 2px;
+  transform: rotate(7deg);
+  padding: 9px 19px 8px;
+  border-radius: 999px;
+  border: 2.5px solid #2b1546;
+  font-family: "DM Mono", monospace;
+  font-weight: 500;
+  font-size: 24px;
+  letter-spacing: .2em;
+  line-height: 1.1;
+  color: #2b1546;
+  background: rgba(255, 255, 255, .38);
+}
+.c2 .swash { width: 620px; height: 32px; margin-top: 8px; }
+.c2 .caption {
+  margin-top: 22px;
+  font-family: "Manrope", sans-serif;
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: #6b5590;
+}
+.c2 .tile.grad { background: linear-gradient(135deg, #8f66d9 0%, #c084d6 48%, #f5a380 100%); box-shadow: 0 16px 30px -18px rgba(150, 90, 120, .65); }
+.c2 .tile .mini-word { font-family: "Fraunces", serif; font-weight: 560; font-size: 36px; color: #2b1546; letter-spacing: -.04em; }
+.c2 .tile .mini-spark { width: 27px; height: 27px; margin: 0 0 2px 10px; }
+.c2 .tile .mini-yr { background: #2b1546; color: #f6e9df; font-family: "Manrope", sans-serif; font-weight: 800; font-size: 14px; padding: 5px 11px 4px; border-radius: 999px; }
+.c2 .tile .mini-spark-ink { width: 46px; height: 46px; }
+
+/* ============================== 03 · Together mark ============================== */
+.c3 {
+  color: #131c3f;
+  background:
+    radial-gradient(60% 50% at 12% 10%, rgba(255, 255, 255, .96) 0%, rgba(255, 255, 255, 0) 62%),
+    radial-gradient(55% 50% at 92% 92%, rgba(255, 205, 186, .52) 0%, rgba(255, 205, 186, 0) 62%),
+    #f6f3ec;
+}
+.c3 .tag { color: #5b668c; }
+.c3 .lockup { display: flex; align-items: center; gap: 36px; }
+.c3 .mark { width: 238px; height: 238px; flex: none; filter: drop-shadow(0 22px 24px rgba(40, 50, 110, .14)); }
+.c3 .wordcol { display: flex; flex-direction: column; align-items: flex-start; }
+.c3 .wordrow {
+  display: flex;
+  align-items: flex-start;
+  font-family: "Instrument Serif", serif;
+  font-weight: 400;
+  font-size: 180px;
+  line-height: .84;
+  letter-spacing: -.02em;
+  color: #131c3f;
+  white-space: nowrap;
+}
+.c3 .wordrow .dot { color: #f08f6e; }
+.c3 .yr {
+  margin-left: 14px;
+  margin-top: 20px;
+  padding: 9px 18px 8px;
+  border-radius: 999px;
+  background: #ffad94;
+  color: #131c3f;
+  font-family: "DM Mono", monospace;
+  font-weight: 500;
+  font-size: 23px;
+  letter-spacing: .08em;
+  line-height: 1.05;
+}
+.c3 .caption {
+  margin-top: 16px;
+  padding-left: 6px;
+  font-family: "DM Mono", monospace;
+  font-weight: 500;
+  font-size: 16.5px;
+  letter-spacing: .25em;
+  text-transform: uppercase;
+  color: #48557f;
+}
+.c3 .tile.navy { background: #131c3f; box-shadow: 0 16px 30px -18px rgba(10, 18, 50, .7); }
+.c3 .tile.navy .mini-word { font-family: "Instrument Serif", serif; font-weight: 400; font-size: 39px; color: #fff8ee; letter-spacing: -.01em; }
+.c3 .tile.navy .mini-word i { font-style: normal; color: #ffad94; }
+.c3 .tile .mini-word { font-family: "Instrument Serif", serif; font-weight: 400; font-size: 39px; color: #131c3f; letter-spacing: -.01em; }
+.c3 .tile .mini-word i { font-style: normal; color: #f08f6e; }
+.c3 .tile .mini-mark { width: 58px; height: 58px; }
+
+/* ============================== 04 · Postmark ============================== */
+.c4 {
+  color: #101a3d;
+  background:
+    radial-gradient(55% 45% at 88% 8%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, 0) 62%),
+    radial-gradient(50% 45% at 6% 96%, rgba(255, 196, 172, .38) 0%, rgba(255, 196, 172, 0) 62%),
+    linear-gradient(155deg, #eef1ff 0%, #e2e8fb 100%);
+}
+.c4 .tag { color: #4f5c88; }
+.c4 .lockup { display: flex; align-items: center; gap: 38px; }
+.c4 .post { width: 244px; height: 244px; flex: none; }
+.c4 .wordcol { display: flex; flex-direction: column; align-items: flex-start; }
+.c4 .word {
+  font-family: "Instrument Serif", serif;
+  font-size: 176px;
+  line-height: .84;
+  letter-spacing: -.018em;
+  color: #101a3d;
+  white-space: nowrap;
+}
+.c4 .word .dot { color: #ef9072; }
+.c4 .meta {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 18px;
+  padding-left: 8px;
+  font-family: "DM Mono", monospace;
+  font-weight: 500;
+  font-size: 17px;
+  letter-spacing: .23em;
+  text-transform: uppercase;
+  color: #3c4a78;
+  white-space: nowrap;
+}
+.c4 .meta i { display: block; width: 9px; height: 9px; background: #ef9072; transform: rotate(45deg); border-radius: 2px; flex: none; }
+.c4 .meta b { font-weight: 500; color: #101a3d; }
+.c4 .tile.navy { background: #101a3d; box-shadow: 0 16px 30px -18px rgba(8, 14, 44, .7); }
+.c4 .tile.navy .mini-word { font-family: "Instrument Serif", serif; font-weight: 400; font-size: 39px; color: #fff8ee; }
+.c4 .tile.navy .mini-word i { font-style: normal; color: #ffad94; }
+.c4 .tile .mini-post { width: 60px; height: 60px; }
+.c4 .tile .mini-mono { font-family: "DM Mono", monospace; font-weight: 500; font-size: 15px; letter-spacing: .22em; color: #101a3d; }
+.c4 .tile .mini-spark { width: 46px; height: 46px; }
+
+/* ============================== 05 · Signature ============================== */
+.c5 {
+  color: #47226f;
+  background:
+    repeating-linear-gradient(180deg, rgba(120, 78, 120, 0) 0, rgba(120, 78, 120, 0) 53px, rgba(120, 78, 120, .085) 53px, rgba(120, 78, 120, .085) 54.5px),
+    radial-gradient(62% 52% at 86% 8%, rgba(255, 250, 242, .95) 0%, rgba(255, 250, 242, 0) 60%),
+    radial-gradient(55% 50% at 6% 96%, rgba(255, 196, 170, .42) 0%, rgba(255, 196, 170, 0) 60%),
+    #faefdf;
+}
+.c5 .bg.margin { left: 118px; width: 2px; background: rgba(226, 122, 108, .32); }
+.c5 .tag { color: #8a6480; margin-left: 64px; }
+.c5 .sigwrap { position: relative; display: inline-block; padding: 16px 70px 0 34px; }
+.c5 .signame {
+  display: block;
+  font-family: "Caveat", cursive;
+  font-weight: 700;
+  font-size: 294px;
+  line-height: .78;
+  letter-spacing: -.012em;
+  color: #47226f;
+  transform: rotate(-3.2deg);
+  white-space: nowrap;
+}
+.c5 .yr {
+  position: absolute;
+  top: 6px;
+  right: 20px;
+  transform: rotate(7deg);
+  padding: 10px 22px 9px;
+  border-radius: 999px;
+  background: #e4d4fb;
+  color: #40206a;
+  font-family: "DM Mono", monospace;
+  font-weight: 500;
+  font-size: 24px;
+  letter-spacing: .14em;
+  line-height: 1.05;
+  box-shadow: 0 14px 24px -16px rgba(80, 40, 120, .5), inset 0 0 0 2px rgba(110, 70, 170, .25);
+}
+.c5 .swash { display: block; width: 690px; height: 110px; margin: -20px 0 0 24px; overflow: visible; }
+.c5 .sub { display: flex; align-items: center; gap: 16px; margin-top: 4px; }
+.c5 .stamp { width: 70px; height: 70px; flex: none; }
+.c5 .caption { font-family: "Caveat", cursive; font-weight: 700; font-size: 49px; line-height: 1; color: #7d5a9f; }
+.c5 .tile.plum { background: #47226f; box-shadow: 0 16px 30px -18px rgba(40, 15, 70, .65); }
+.c5 .tile .mini-word { font-family: "Caveat", cursive; font-weight: 700; font-size: 50px; color: #47226f; letter-spacing: 0; line-height: .8; }
+.c5 .tile.plum .mini-word { color: #fff3e5; }
+.c5 .tile .mini-yr { background: #e4d4fb; color: #40206a; font-family: "DM Mono", monospace; font-weight: 500; font-size: 14px; letter-spacing: .12em; padding: 5px 11px 4px; border-radius: 999px; }
+.c5 .tile .mini-stamp { width: 56px; height: 56px; }
+
+/* ============================== 06 · Envelope bloom ============================== */
+.c6 {
+  color: #48246f;
+  background:
+    radial-gradient(62% 52% at 86% 10%, rgba(255, 214, 196, .92) 0%, rgba(255, 214, 196, 0) 62%),
+    radial-gradient(58% 52% at 8% 92%, rgba(204, 180, 246, .62) 0%, rgba(204, 180, 246, 0) 62%),
+    #fdeee6;
+}
+.c6 .tag { color: #9a6c7e; }
+.c6 .lockup { display: flex; align-items: center; gap: 24px; }
+.c6 .env { width: 262px; height: 268px; flex: none; filter: drop-shadow(0 24px 24px rgba(130, 70, 60, .22)); }
+.c6 .wordcol { display: flex; flex-direction: column; align-items: flex-start; }
+.c6 .wordrow {
+  display: flex;
+  align-items: flex-start;
+  font-family: "Fraunces", serif;
+  font-weight: 640;
+  font-size: 152px;
+  line-height: .86;
+  letter-spacing: -.042em;
+  color: #48246f;
+  white-space: nowrap;
+}
+.c6 .wordrow .dot { color: #ee8b6e; }
+.c6 .yr {
+  margin-left: 14px;
+  margin-top: 14px;
+  padding: 10px 20px 9px;
+  border-radius: 999px;
+  background: linear-gradient(140deg, #ffc0a4, #f29272);
+  color: #48246f;
+  font-family: "Manrope", sans-serif;
+  font-weight: 800;
+  font-size: 26px;
+  letter-spacing: .02em;
+  line-height: 1;
+  transform: rotate(-4deg);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), 0 12px 18px -12px rgba(140, 70, 45, .5);
+}
+.c6 .caption {
+  margin-top: 12px;
+  font-family: "Caveat", cursive;
+  font-weight: 700;
+  font-size: 51px;
+  line-height: 1;
+  color: #a26d8c;
+}
+.c6 .tile.blush { background: #ffe2d3; box-shadow: inset 0 0 0 2px rgba(190, 100, 80, .2); }
+.c6 .tile.dark { background: #48246f; box-shadow: 0 16px 30px -18px rgba(40, 15, 70, .65); }
+.c6 .tile .mini-word { font-family: "Fraunces", serif; font-weight: 640; font-size: 36px; color: #48246f; letter-spacing: -.035em; }
+.c6 .tile.dark .mini-word { color: #fff5ec; }
+.c6 .tile .mini-word i { font-style: normal; color: #ee8b6e; }
+.c6 .tile .mini-yr { background: #f5a483; color: #48246f; font-family: "Manrope", sans-serif; font-weight: 800; font-size: 14px; padding: 5px 11px 4px; border-radius: 999px; }
+.c6 .tile .mini-env { width: 58px; height: 60px; }
+
+/* ============================== shared kit extras ============================== */
+.c1 .wordcol { display: flex; flex-direction: column; align-items: flex-start; }
+.c1 .wordcol .caption { margin-top: 12px; }
+.c3 .tile .mini-yr {
+  margin-left: 12px;
+  background: #ffad94;
+  color: #131c3f;
+  font-family: "DM Mono", monospace;
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: .08em;
+  padding: 5px 11px 4px;
+  border-radius: 999px;
+  line-height: 1.1;
+}
+.c3 .tile.creamline .mini-word { font-size: 36px; }
+.c4 .tile.navy .mini-mono { color: #ffad94; }
+.c4 .tile.navy .mini-mono { margin-left: 12px; }
+.c2 .tile.light { padding-left: 30px; padding-right: 26px; }
+.c5 .tile.creamline { padding-left: 22px; padding-right: 26px; }
+.c5 .tile.creamline .mini-word { color: #47226f; }
+.c6 .tile.creamline { padding-left: 24px; padding-right: 28px; }
+.c6 .tile.blush .mini-word { margin-left: 0; }
