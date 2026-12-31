@@ -1199,8 +1199,7 @@
           <header class="focus-garden-head"><h2 id="focusGardenTitle">Focus session</h2><div class="focus-garden-head-actions"><button class="btn btn-primary btn-small" type="button" id="focusOpenFull"><span aria-hidden="true">⛶</span> Open focus space</button><a class="home-open-link" href="#/today">Back to Today ↗</a></div></header>
           <div class="focus-garden-grid">
             <div class="focus-garden-scene" id="focusGardenScene" data-state="idle" role="img" aria-label="Focus room: black and white until you focus.">
-              <img class="focus-room" src="public/art/focus-session.png" alt="" draggable="false">
-              <div class="focus-room-glow" aria-hidden="true"></div>
+              <div class="focus-world" data-focus-world aria-hidden="true"></div>
               <div class="focus-garden-stage-wrap">
                 <span class="focus-garden-stage" id="focusGardenStage"></span>
                 <span class="focus-garden-meter" aria-hidden="true"><span></span></span>
@@ -1212,6 +1211,7 @@
               <p id="focusGardenStatus"></p>
               <form id="focusGardenSetup">
                 <label>Focus time <select id="focusGardenMinutes"><option value="15">15 minutes</option><option value="25" selected>25 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></label>
+                <label>Study mode <select id="focusGardenCompany"><option value="solo">Solo</option><option value="together">Together</option></select></label>
                 <label>Link a plan <select id="focusGardenPlan"><option value="">No plan</option></select></label>
                 <button class="btn btn-primary" type="submit">Start focus</button>
               </form>
@@ -1871,8 +1871,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button class="toast-undo" type="button" id="toastUndo" hidden>Undo</button></div>
   <div class="burst" id="burst" aria-hidden="true"></div>
   <div class="focus-full" id="focusFullscreen" hidden data-state="idle" role="dialog" aria-modal="true" aria-labelledby="focusFullTitle">
-    <img class="focus-room focus-full-bg" src="public/art/focus-session.png" alt="" draggable="false">
-    <div class="focus-room-glow focus-full-glow" aria-hidden="true"></div>
+    <div class="focus-world" data-focus-world aria-hidden="true"></div>
     <div class="focus-full-shade" aria-hidden="true"></div>
     <div class="focus-full-inner">
       <header class="focus-full-top">
@@ -1891,6 +1890,7 @@
           <label>Focus time
             <select id="focusFullMinutes"><option value="15">15 minutes</option><option value="25" selected>25 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select>
           </label>
+          <label>Study mode <select id="focusFullCompany"><option value="solo">Solo</option><option value="together">Together</option></select></label>
           <label>Link a plan
             <select id="focusFullPlan"><option value="">No plan</option></select>
           </label>

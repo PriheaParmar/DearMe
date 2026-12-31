@@ -12,9 +12,23 @@ window.createFocusGarden = function createFocusGarden(api) {
   const fullMinutes = el("focusFullMinutes");
   const fullPlans = el("focusFullPlan");
   const fullPause = el("focusFullPause");
-  const colourTime = 25 * 60 * 1000;
+  const company = el("focusGardenCompany");
+  const fullCompany = el("focusFullCompany");
+  const defaultTarget = 25 * 60 * 1000;
   let lastPlans = "", lastHistory = "", lastFullPlans = "", lastFullHistory = "";
   let returnFocus = null;
+
+  for (const world of document.querySelectorAll("[data-focus-world]")) {
+    world.innerHTML = `<div class="focus-art">
+      <img class="focus-room" src="public/art/focus-room.webp" alt="" loading="lazy" draggable="false">
+      <div class="focus-room-glow"></div>
+      <img class="focus-vine focus-vine-near" src="public/art/focus-vine.webp" alt="" loading="lazy" draggable="false">
+      <img class="focus-vine focus-vine-far" src="public/art/focus-vine.webp" alt="" loading="lazy" draggable="false">
+      <div class="focus-student focus-poppy"><img src="public/art/focus-study-poppy.webp" alt="" loading="lazy" draggable="false"></div>
+      <div class="focus-student focus-tany"><img src="public/art/focus-study-tany.webp" alt="" loading="lazy" draggable="false"></div>
+      <div class="focus-air"><i></i><i></i><i></i><i></i></div>
+    </div>`;
+  }
 
   function formatTime(ms) {
     const seconds = Math.ceil(Math.max(0, ms) / 1000);
@@ -31,22 +45,31 @@ window.createFocusGarden = function createFocusGarden(api) {
     const status = api.timer();
     const other = !!(status && status.other);
     const active = status && !status.other ? status : null;
-    const all = api.history().filter((entry) => entry.who === api.profile() && entry.ms > 0);
+    const today = api.today();
+    const profile = api.profile();
+    const all = api.history().filter((entry) => entry.who === profile && entry.ms > 0);
     const saved = all.reduce((sum,entry) => sum + entry.ms,0);
-    const shown = saved + Math.min(active?.elapsed || 0, active?.target || Infinity);
-    // The room is black and white at first; 25 minutes of focus today brings the full colour back.
-    const colour = Math.max(0, Math.min(1, shown / colourTime));
-    const pct = Math.min(99, Math.round(colour * 100));
-    const minsLeft = Math.max(1, Math.ceil((colourTime - Math.min(shown, colourTime)) / 60000));
-    const stageText = colour >= 1 ? "Full colour" : pct <= 0 ? "Black & white · " + Math.round(colourTime / 60000) + " min to full colour" : pct + "% colour · " + minsLeft + " min to full colour";
+    const last = all.at(-1);
+    const recent = last?.date === today ? last : null;
+    const elapsed = active ? active.elapsed : recent?.ms || 0;
+    const goal = active?.target ?? recent?.target;
+    const target = Number.isFinite(goal) && goal > 0 ? goal : defaultTarget;
+    const colour = Math.min(1, Math.max(0, elapsed / target));
+    const stageText = colour >= 1 ? "Full colour" : colour > 0 ? Math.min(99, Math.round(colour * 100)) + "% colour" : "Black & white";
     const state = active ? (active.running ? "running" : "paused") : "idle";
-    scene.style.setProperty("--focus-color", colour.toFixed(4));
-    full.style.setProperty("--focus-color", colour.toFixed(4));
-    scene.dataset.state = state;
-    full.dataset.state = state;
+    if (active && company.value !== active.company) company.value = fullCompany.value = active.company;
+    const studyMode = active?.company || company.value;
+    for (const surface of [scene, full]) {
+      surface.style.setProperty("--focus-color", colour.toFixed(4));
+      surface.dataset.state = state;
+      const world = surface.querySelector("[data-focus-world]");
+      world.dataset.company = studyMode;
+      world.dataset.profile = profile;
+    }
     el("focusGardenStage").textContent = stageText;
     el("focusFullStage").textContent = stageText;
-    scene.setAttribute("aria-label", "Focus room: " + stageText + ".");
+    const studying = studyMode === "together" ? "Poppy and Tany studying together." : (profile === "tany" ? "Tany" : "Poppy") + " studying at the desk.";
+    scene.setAttribute("aria-label", studying + " " + stageText + ".");
     const sessionTitle = active?.title || (active ? "Focus session" : "Make time to focus");
     el("focusGardenSession").textContent = sessionTitle;
     el("focusFullSession").textContent = sessionTitle;
@@ -56,7 +79,7 @@ window.createFocusGarden = function createFocusGarden(api) {
     const selectedFullPlan = api.plans().find((plan) => plan.id === fullPlans.value);
     const fullPreviewMs = selectedFullPlan ? api.duration(selectedFullPlan) * 60000 : Number(fullMinutes.value) * 60000;
     el("focusFullClock").textContent = formatTime(active ? active.target - active.elapsed : fullPreviewMs);
-    const todayTotal = all.filter((entry) => entry.date === api.today()).reduce((sum,entry) => sum + entry.ms,0);
+    const todayTotal = all.filter((entry) => entry.date === today).reduce((sum,entry) => sum + entry.ms,0);
     const statusText = other ? "The other profile has a session open." : active ?
       (active.running ? "Focusing" : "Paused") + " · " + shortDuration(active.elapsed) + " elapsed" : todayTotal ? shortDuration(todayTotal) + " focused today" : "Your room gains colour as you focus.";
     el("focusGardenStatus").textContent = statusText;
@@ -150,9 +173,10 @@ window.createFocusGarden = function createFocusGarden(api) {
   }
 
   setup.addEventListener("change",render);
+  company.addEventListener("change", () => { fullCompany.value = company.value; });
   setup.addEventListener("submit",(event) => {
     event.preventDefault();
-    api.action("start",plans.value || null,Number(minutes.value));
+    api.action("start",plans.value || null,Number(minutes.value),company.value);
     render();
     if (!actions.hidden) pause.focus();
   });
@@ -160,9 +184,10 @@ window.createFocusGarden = function createFocusGarden(api) {
   el("focusGardenStop").addEventListener("click",() => { api.action("stop"); render(); setup.querySelector('button[type="submit"]').focus(); });
 
   fullSetup.addEventListener("change",render);
+  fullCompany.addEventListener("change", () => { company.value = fullCompany.value; });
   fullSetup.addEventListener("submit",(event) => {
     event.preventDefault();
-    api.action("start",fullPlans.value || null,Number(fullMinutes.value));
+    api.action("start",fullPlans.value || null,Number(fullMinutes.value),fullCompany.value);
     render();
     if (!fullActions.hidden) fullPause.focus();
   });

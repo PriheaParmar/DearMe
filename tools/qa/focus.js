@@ -1,0 +1,124 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { chromium } = require("playwright-core");
+
+const entry = pathToFileURL(path.resolve(__dirname, "../../index.html")).href;
+const storageKey = "dearme-2027-v1";
+const previews = process.env.DEARME_FOCUS_SHOTS;
+
+async function verify(browser, profile, width, reducedMotion) {
+  const context = await browser.newContext({ offline: true, reducedMotion, viewport: { width, height: 900 } });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(7000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const at = new Date(2027, 0, 4, 10);
+    await page.clock.install({ time: at });
+    await page.clock.pauseAt(new Date(at.getTime() + 1000));
+    await page.addInitScript(({ profile, key }) => {
+      if (!localStorage.getItem(key)) {
+        localStorage.setItem(key, JSON.stringify({ schema: 2, view: profile, profileSetup: { profile } }));
+      }
+    }, { profile, key: storageKey });
+    await page.goto(entry + "#/focus");
+    const find = selector => page.locator(selector);
+    const click = selector => find(selector).click();
+    const text = selector => find(selector).textContent();
+    const color = selector => find(selector).evaluate(el => Number(el.style.getPropertyValue("--focus-color")));
+    const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+    const visibleStudent = (who, full = false) => find((full ? "#focusFullscreen" : "#focusGardenScene") + " .focus-" + who);
+    const other = profile === "poppy" ? "tany" : "poppy";
+    const clock = "#focusGardenClock";
+    const scene = "#focusGardenScene";
+    const full = "#focusFullscreen";
+    const wind = find(scene + " .focus-vine-near");
+    const tick = async ms => { await page.clock.fastForward(ms); await page.clock.fastForward(500); };
+
+    assert.equal(await visibleStudent(profile).isVisible(), true);
+    assert.equal(await visibleStudent(other).isVisible(), false);
+    assert.equal(await color(scene), 0);
+    assert.equal(await text(clock), "25:00");
+    assert.equal(await wind.evaluate(el => getComputedStyle(el).animationName), reducedMotion === "reduce" ? "none" : "focus-breeze");
+    await find("#focusGardenCompany").selectOption("together");
+    assert.equal(await visibleStudent("poppy").isVisible(), true);
+    assert.equal(await visibleStudent("tany").isVisible(), true);
+    await find("#focusGardenMinutes").selectOption("15");
+    await click("#focusOpenFull");
+    assert.equal(await find("#focusFullCompany").inputValue(), "together");
+    assert.equal(await find("#focusFullMinutes").inputValue(), "15");
+    assert.equal(await visibleStudent("poppy", true).isVisible(), true);
+    assert.equal(await visibleStudent("tany", true).isVisible(), true);
+    await click('#focusFullSetup button[type="submit"]');
+    assert.equal((await saved()).plannerFocus.company, "together");
+    await tick(450000);
+    assert.ok(Math.abs(await color(full) - 0.5) < 0.01);
+    await click("#focusFullPause");
+    assert.equal(await wind.evaluate(el => getComputedStyle(el).animationPlayState), "paused");
+    const paused = await color(full);
+    const pausedClock = await text("#focusFullClock");
+    await tick(120000);
+    assert.equal(await color(full), paused);
+    assert.equal(await text("#focusFullClock"), pausedClock);
+    if (previews) {
+      await find(full + " img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      await find(full).screenshot({ path: path.join(previews, "dear-me-focus-full-" + width + ".png") });
+    }
+
+    await click("#focusFullExit");
+    assert.equal(await find(full).isHidden(), true);
+    await page.reload();
+    assert.equal(await color(scene), paused);
+    assert.equal(await visibleStudent(other).isVisible(), true);
+    assert.equal(await text("#focusGardenPause"), "Resume");
+    await find(scene + " img").evaluateAll(async images => {
+      await Promise.all(images.map(image => image.decode()));
+    });
+    if (previews) await find(scene).screenshot({ path: path.join(previews, "dear-me-focus-" + width + ".png") });
+    await click("#focusGardenPause");
+    await tick(450000);
+    assert.equal((await saved()).plannerFocus, null);
+    const history = (await saved()).littleHome.focus;
+    assert.equal(history.length, 1);
+    assert.equal(history[0].who, profile);
+    assert.equal(history[0].ms, 900000);
+    assert.equal(history[0].target, 900000);
+    assert.equal(await color(scene), 1);
+    assert.match(await text("#focusGardenStage"), /Full colour/);
+    await find("#focusGardenCompany").selectOption("solo");
+    await click('#focusGardenSetup button[type="submit"]');
+    assert.equal(await color(scene), 0);
+    assert.equal(await visibleStudent(other).isVisible(), false);
+    assert.equal((await saved()).plannerFocus.company, "solo");
+    await click("#focusGardenStop");
+    await page.goto(entry + "#/planner");
+    await find("#plannerQuickInput").fill("Read chapter today at 2 pm for 45 minutes");
+    await click("#plannerQuickAdd");
+    const linked = (await saved()).customEvents.find(plan => plan.title === "Read chapter");
+    assert.ok(linked);
+    await page.goto(entry + "#/focus");
+    await find("#focusGardenPlan").selectOption(linked.id);
+    await find("#focusGardenCompany").selectOption("together");
+    assert.equal(await text(clock), "45:00");
+    await click('#focusGardenSetup button[type="submit"]');
+    assert.equal((await saved()).plannerFocus.planId, linked.id);
+    assert.equal((await saved()).plannerFocus.company, "together");
+    assert.equal(await text("#focusGardenSession"), linked.title);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(errors, []);
+    console.log(`Focus modes, wind, colour, pause, reload and completion passed for ${profile} at ${width}px.`);
+  } finally {
+    await context.close();
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe" });
+  try {
+    await verify(browser, "poppy", 1440, "no-preference");
+    await verify(browser, "tany", 390, "reduce");
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

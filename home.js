@@ -744,8 +744,10 @@ window.createLittleHome = function createLittleHome(api) {
       show(result);
     } catch { show("Local reflection is unavailable. What would make tomorrow feel a little easier?"); }
   };
-  function recordFocus(ms, who) {
-    if (Number.isFinite(ms) && ms >= 1000 && ["poppy","tany"].includes(who)) shared().focus.push({who,date:api.today(),ms});
+  function recordFocus(ms, who, target) {
+    if (Number.isFinite(ms) && ms >= 1000 && ["poppy","tany"].includes(who)) {
+      shared().focus.push({ who, date:api.today(), ms, ...(Number.isFinite(target) && target > 0 ? {target} : {}) });
+    }
   }
   const quick = window.mountTodayQuick(api);
   return {render,recordFocus,closeQuick:quick.close,mountCare,closeCareLog};

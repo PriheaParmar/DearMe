@@ -916,7 +916,7 @@
       return h > 0 ? h + ":" + pad2(m) + ":" + pad2(s) : pad2(m) + ":" + pad2(s);
     }
 
-    function focusStart(id, minutes) {
+    function focusStart(id, minutes, company) {
       const plan = id === null ? null : findPlan(id);
       if (id !== null && (!plan || !H.belongs(plan,view()))) return;
       if (!plan && (!Number.isInteger(minutes) || minutes < 1 || minutes > 180)) return;
@@ -928,7 +928,8 @@
         if (f.running) return;
         f.running = true; f.startedAt = Date.now(); f.notified = false;
       } else {
-        f = { planId: id, who: view(), accumulated: 0, startedAt: Date.now(), running: true, notified: false, ...(plan ? {} : {targetMin:minutes}) };
+        f = { planId: id, who: view(), company: company === "together" ? "together" : "solo",
+          accumulated: 0, startedAt: Date.now(), running: true, notified: false, ...(plan ? {} : {targetMin:minutes}) };
         s.plannerFocus = f;
         if (plan) selectedPlanId = id;
       }
@@ -955,8 +956,10 @@
       if (!f || (!complete && f.who && f.who !== view())) return;
       const elapsed = complete ? f.targetMin * 60000 : Math.min(focusElapsed(f),86400000);
       const who = f.who || view();
+      const plan = f.planId && findPlan(f.planId);
+      const target = (plan ? H.planDuration(plan) : f.targetMin) * 60000;
       state().plannerFocus = null;
-      H.onFocusStop?.(elapsed, who);
+      H.onFocusStop?.(elapsed, who, target);
       persistAndSync();
       focusNext = '[data-pt-focus="start"]';
       render();
@@ -968,7 +971,8 @@
       if (!f) return null;
       if (f.who && f.who !== view()) return { other:true };
       const plan = f.planId && findPlan(f.planId);
-      return { elapsed:focusElapsed(f), running:f.running, title:plan?.title, target:(plan ? H.planDuration(plan) : f.targetMin) * 60000 };
+      return { elapsed:focusElapsed(f), running:f.running, title:plan?.title,
+        company:f.company === "together" ? "together" : "solo", target:(plan ? H.planDuration(plan) : f.targetMin) * 60000 };
     }
 
     function focusTick() {
@@ -2853,9 +2857,9 @@
 
     render();
 
-    return { render, enter, checkReminders, focusStatus, focus(action,id,minutes) {
+    return { render, enter, checkReminders, focusStatus, focus(action,id,minutes,company) {
       if (action === "resume") { const f = state().plannerFocus; if (f) focusStart(f.planId,f.targetMin); }
-      else if (action === "start") focusStart(id,minutes);
+      else if (action === "start") focusStart(id,minutes,company);
       else if (action === "pause") focusPause();
       else if (action === "stop") focusStop();
     } };
