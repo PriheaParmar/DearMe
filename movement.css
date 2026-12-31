@@ -3,6 +3,7 @@
 #moveTitle { font: var(--display-weight) 23px/1.1 var(--display); }
 .movement-scene { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
 .movement-scene svg { display: block; width: 100%; height: auto; }
+.movement-photo,.movement-photo-light { display:none; }
 .movement-progress { color: var(--ink-2); font: 500 13px var(--font-time); }
 .movement-scene { --sky-top: #9fb3cf; --sky-bottom: #f0d8bd; --sun-color: #fff0bf; }
 .movement-scene[data-light="morning"] { --sky-top: #b4b8e2; --sky-bottom: #ffe0c2; }

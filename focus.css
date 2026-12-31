@@ -1,0 +1,148 @@
+body:not([data-page=focus]) #focusGarden,
+body[data-page=focus] #main > [data-page]:not([data-page=focus]) { display:none; }
+#focusGarden { grid-column:1/-1; min-width:0; }
+.focus-garden-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 14px; margin-bottom:12px; }
+.focus-garden-head h2 { margin:0; font:600 clamp(27px,4vw,44px)/1.1 var(--display); }
+.focus-garden-head-actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.focus-garden-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:13px; }
+.focus-garden-scene {
+  position:relative;
+  aspect-ratio:16 / 10;
+  min-height:0;
+  isolation:isolate;
+  overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:#e7e2db;
+  --focus-color:0;
+}
+.focus-garden-scene::after { content:""; position:absolute; left:0; right:0; bottom:0; height:78px; background:linear-gradient(transparent,rgba(18,20,28,.5)); pointer-events:none; z-index:2; }
+/* The study photo starts in black and white; its colour seeps back in as focus builds. */
+.focus-room {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:none;
+  margin:0;
+  object-fit:cover;
+  object-position:center;
+  border-radius:0;
+  filter:grayscale(calc(1 - var(--focus-color))) contrast(calc(1.05 - .05 * var(--focus-color))) brightness(calc(1.02 - .02 * var(--focus-color)));
+  transition:filter 1.6s linear;
+  animation:fr-drift 30s ease-in-out infinite alternate;
+  transform-origin:52% 55%;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-drag:none;
+}
+@keyframes fr-drift { from { transform:scale(1.035) translate3d(0,0,0); } to { transform:scale(1.085) translate3d(-1.2%,-.8%,0); } }
+.focus-room-glow {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+  background:radial-gradient(ellipse 42% 46% at 63% 52%, rgba(255,214,142,.9), rgba(255,190,120,.28) 45%, transparent 72%);
+  mix-blend-mode:screen;
+  opacity:calc(.04 + .34 * var(--focus-color));
+  transition:opacity 1.6s linear;
+  animation:fr-glow 5.5s ease-in-out infinite;
+}
+@keyframes fr-glow { 0%,100% { filter:brightness(.9); } 50% { filter:brightness(1.18); } }
+/* A paused session freezes the room; an idle page keeps the quiet ambient motion. */
+.focus-garden-scene[data-state="paused"] :is(.focus-room,.focus-room-glow),
+#focusFullscreen[data-state="paused"] :is(.focus-room,.focus-room-glow) { animation-play-state:paused; }
+
+.focus-garden-stage-wrap { position:absolute; left:14px; right:14px; bottom:10px; z-index:3; display:grid; gap:6px; justify-items:start; pointer-events:none; }
+.focus-garden-stage { font-size:12px; font-weight:600; line-height:1.2; color:#fff; text-shadow:0 1px 6px rgba(20,24,32,.8); }
+.focus-garden-meter { display:block; width:min(220px,70%); height:5px; border-radius:99px; background:rgba(255,255,255,.3); overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.28); }
+.focus-garden-meter span { display:block; height:100%; width:calc(var(--focus-color,0) * 100%); border-radius:inherit; background:linear-gradient(90deg,#f7d67a,#f29a6b 55%,#8fd0c0); transition:width 1.6s linear; }
+
+.focus-garden-controls,.focus-garden-history { padding:clamp(14px,3vw,25px); border:1px solid var(--line); border-radius:13px; background:var(--surface); }
+.focus-garden-controls { display:grid; align-content:center; }
+.focus-garden-controls h3,.focus-garden-history h3 { margin:0; font:600 clamp(20px,3vw,28px)/1.15 var(--display); }
+#focusGardenClock { font:500 clamp(42px,8vw,84px)/1.12 var(--font-time,monospace); letter-spacing:-.06em; }
+#focusGardenStatus { min-height:24px; margin:4px 0 13px; color:var(--ink-2); font-size:13px; }
+#focusGardenSetup { display:grid; gap:9px; }
+#focusGardenSetup label { display:grid; gap:4px; font-size:12px; color:var(--ink-2); }
+#focusGardenSetup select { width:100%; min-width:0; padding:8px; border:1px solid var(--field-border); border-radius:6px; background:var(--field-bg); color:var(--ink); }
+#focusGardenSetup button { justify-self:start; }
+.focus-garden-actions { display:flex; flex-wrap:wrap; gap:7px; }
+#focusGarden [hidden] { display:none!important; }
+.focus-garden-history { margin-top:13px; }
+.focus-garden-history ul { margin:8px 0 0; padding:0; list-style:none; }
+.focus-garden-history li { display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:13px; color:var(--ink-2); }
+.focus-garden-history li:last-child { border:0; }
+
+/* Fullscreen focus space: the study photo fills the screen, with the clock and controls over it. */
+#focusFullscreen {
+  position:fixed;
+  inset:0;
+  z-index:2000;
+  isolation:isolate;
+  overflow:hidden;
+  background:#150f24;
+  color:#fff;
+  --focus-color:0;
+}
+#focusFullscreen[hidden] { display:none!important; }
+html.focus-full-open, html.focus-full-open body { overflow:hidden!important; }
+.focus-full-bg { object-position:66% 50%; }
+.focus-full-glow { z-index:1; background:radial-gradient(ellipse 40% 52% at 64% 52%, rgba(255,214,142,.92), rgba(255,190,120,.3) 46%, transparent 72%); }
+.focus-full-shade {
+  position:absolute; inset:0; z-index:2; pointer-events:none;
+  background:
+    linear-gradient(90deg, rgba(16,10,30,.9) 0%, rgba(18,11,32,.74) 34%, rgba(18,11,32,.2) 66%, rgba(16,10,30,.34) 100%),
+    linear-gradient(0deg, rgba(14,9,26,.72) 0%, rgba(14,9,26,0) 36%),
+    linear-gradient(180deg, rgba(14,9,26,.5) 0%, rgba(14,9,26,0) 22%);
+}
+.focus-full-inner { position:relative; z-index:3; display:grid; grid-template-rows:auto 1fr auto; gap:16px; height:100%; padding:clamp(18px,3.4vw,42px); box-sizing:border-box; overflow:auto; }
+.focus-full-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.focus-full-brand { font:500 clamp(18px,2vw,24px)/1.1 var(--display); letter-spacing:-.01em; color:#fff; }
+.focus-full-exit { display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border:1px solid rgba(255,255,255,.3); border-radius:999px; background:rgba(20,12,34,.42); color:#fff; font:600 13px/1 inherit; cursor:pointer; backdrop-filter:blur(8px); }
+.focus-full-exit:hover { background:rgba(20,12,34,.72); }
+.focus-full-exit:focus-visible, .focus-full-primary:focus-visible, .focus-full-secondary:focus-visible, .focus-full select:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.focus-full-main { align-self:center; display:grid; justify-items:start; gap:clamp(4px,1vh,10px); max-width:min(680px,100%); padding-block:12px; }
+.focus-full-session { margin:0; font:500 clamp(14px,1.4vw,18px)/1.2 var(--display); color:rgba(255,255,255,.86); }
+.focus-full-clock { font:500 clamp(64px,13vw,168px)/.98 var(--display); letter-spacing:-.045em; font-variant-numeric:tabular-nums; color:#fff; text-shadow:0 10px 40px rgba(10,6,20,.45); }
+.focus-full-status { min-height:22px; margin:0; font-size:clamp(13px,1.2vw,15px); color:rgba(255,255,255,.82); }
+.focus-full-actions, .focus-full-setup { display:flex; flex-wrap:wrap; align-items:center; gap:10px 12px; margin-top:clamp(6px,1.4vh,16px); }
+.focus-full-actions[hidden], .focus-full-setup[hidden] { display:none!important; }
+.focus-full-primary { display:inline-flex; align-items:center; gap:8px; padding:13px 28px; border:0; border-radius:999px; background:#fff; color:#2a1838; font:650 15px/1 inherit; cursor:pointer; box-shadow:0 10px 30px rgba(10,6,20,.35); transition:transform .18s ease, background .18s ease; }
+.focus-full-primary:hover { background:#f6efff; transform:translateY(-1px); }
+.focus-full-primary span[aria-hidden] { font-size:11px; }
+.focus-full-secondary { padding:12px 22px; border:1px solid rgba(255,255,255,.34); border-radius:999px; background:rgba(20,12,34,.35); color:#fff; font:600 14px/1 inherit; cursor:pointer; backdrop-filter:blur(8px); }
+.focus-full-secondary:hover { background:rgba(20,12,34,.65); }
+.focus-full-setup label { display:inline-flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:rgba(255,255,255,.74); }
+.focus-full-setup select { max-width:min(250px,60vw); padding:9px 14px; border:1px solid rgba(255,255,255,.26); border-radius:999px; background:rgba(20,12,34,.42); color:#fff; font:600 13px/1.1 inherit; backdrop-filter:blur(8px); }
+.focus-full-setup select option { color:#241733; background:#fff; }
+.focus-full-foot { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:10px 14px; }
+.focus-full-stage-wrap { display:grid; gap:6px; justify-items:start; }
+.focus-full-stage { font-size:12px; font-weight:600; color:rgba(255,255,255,.86); text-shadow:0 1px 6px rgba(10,6,20,.7); }
+.focus-full-meter { width:min(240px,60vw); background:rgba(255,255,255,.24); }
+.focus-full-history { font-size:12px; color:rgba(255,255,255,.7); }
+.focus-full-history:empty { display:none; }
+
+@media(max-width:660px) {
+  .focus-garden-grid { grid-template-columns:minmax(0,1fr); }
+  .focus-garden-controls { grid-row:1; }
+}
+@media(max-width:560px) {
+  .focus-full-inner { padding:16px; }
+  .focus-full-setup { gap:8px; }
+  .focus-full-setup label { flex:1 1 100%; justify-content:space-between; }
+  .focus-full-setup select { max-width:62%; }
+  .focus-full-clock { font-size:clamp(58px,22vw,120px); }
+  .focus-full-primary { padding:12px 22px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .focus-room, .focus-room-glow, .focus-garden-meter span { transition:none; animation:none; }
+  .focus-full-primary { transition:none; }
+  .focus-full-primary:hover { transform:none; }
+}
+html.gentle-motion .focus-room,
+html.gentle-motion .focus-room-glow,
+html.gentle-motion .focus-garden-meter span { transition:none; animation:none; }
+html.gentle-motion .focus-full-primary { transition:none; }
+html.gentle-motion .focus-full-primary:hover { transform:none; }

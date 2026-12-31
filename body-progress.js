@@ -97,7 +97,7 @@ window.createBodyProgress = function createBodyProgress(api) {
     const matches = [...normalized.matchAll(/([+\-]?\d+(?:\.\d+)?)\s*(kilograms?|kgs?|pounds?|lbs?)\b/g)];
     const match = plain || (matches.length === 1 ? matches[0] : null);
     if (!match || (!plain && /[\d.]/.test(normalized[match.index-1] || ""))) throw Error("Enter one weight, such as 62.4 kg or 138 lb.");
-    const kg = Number(match[1]) / ((match[2] || unit()).startsWith("k") ? 1 : pounds);
+    const kg = Number(match[1]) / ((match[2] || fallback.unit || unit()).startsWith("k") ? 1 : pounds);
     if (kg < 20 || kg > 500) throw Error("Use a reading between 20 and 500 kg (44.1–1102.3 lb).");
     const dates = normalized.match(/\b\d{4}-\d{2}-\d{2}\b/g) || [];
     const relative = normalized.match(/\b(today|yesterday)\b/g) || [];
@@ -141,7 +141,7 @@ window.createBodyProgress = function createBodyProgress(api) {
     const field = el(quick ? "bpQuickInput" : "bpEntry");
     try {
       const old = !quick && weights().find((entry) => entry.id === editingWeight);
-      let parsed = parseWeight(field.value, quick ? {date:api.today(), at:api.nowHM()} : {date:el("bpDate").value, at:el("bpTime").value});
+      let parsed = parseWeight(field.value, quick ? {date:api.today(), at:api.nowHM(), unit:el("bpQuickUnit").value} : {date:el("bpDate").value, at:el("bpTime").value});
       if (old && field.value.trim() === convert(old.kg).toFixed(1)) parsed.kg = old.kg;
       const duplicate = weights().find((entry) => entry.id !== old?.id && entry.date === parsed.date &&
         (entry.at === parsed.at || Math.abs(entry.kg - parsed.kg) < 0.05 && Math.abs(minutes(entry.at)-minutes(parsed.at)) <= 10));
@@ -255,7 +255,7 @@ window.createBodyProgress = function createBodyProgress(api) {
       });
       return byDate;
     };
-    const sleep = new Map(logs.sleep.filter((entry) => entry.date && Number.isFinite(entry.actual)).map((entry) => [entry.date,entry.actual/60]));
+    const sleep = new Map(logs.sleep.filter((entry) => !entry.nap && entry.date && Number.isFinite(entry.actual)).map((entry) => [entry.date,entry.actual/60]));
     const flow = new Map((api.period() || []).filter((entry) => ["Light","Medium","Heavy"].includes(entry.flow)).map((entry) => [entry.date,["Light","Medium","Heavy"].indexOf(entry.flow)+1]));
     return { sleep, protein:sum(logs.protein,"amount"), water:sum(logs.water,"ml"),
       move:sum(logs.move.filter((entry) => entry.km > 0),"km"), cycle:flow };
@@ -394,6 +394,7 @@ window.createBodyProgress = function createBodyProgress(api) {
     el("bpContent").hidden = !!cfg.privacy;
     el("bpPrivate").hidden = !cfg.privacy;
     el("bpQuickForm").hidden = !!cfg.privacy;
+    el("bpQuickUnit").dataset.preferredUnit = unit();
     if (cfg.privacy) {
       set("bpQuickValue","•••"); set("bpLastDate","Private"); set("bpQuickInsight","Privacy mode is on.");
       el("bpMini").replaceChildren();
@@ -647,7 +648,7 @@ window.createBodyProgress = function createBodyProgress(api) {
   const card = document.querySelector(".bp-card");
   card.addEventListener("click",(event) => {
     if (event.target.closest("[data-bp-action='open']")) { api.navigate("body"); return; }
-    if (!event.target.closest("button,input,form,a")) routeQuick();
+    if (!event.target.closest("button,input,form,a,summary,details")) routeQuick();
   });
   el("bpQuickForm").addEventListener("submit",(event) => { event.preventDefault(); if (!setting().privacy) saveWeight(true); });
   const forms = {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f8f6f2" />
   <title>Dear Me — Today</title>
-  <meta name="application-version" content="1.0.0" />
+  <meta name="application-version" content="2.0.0-preview" />
   <meta name="description" content="Dear Me — a quiet daily planner for two. Two views, one shared life." />
   <link rel="icon" type="image/png" sizes="256x256" href="public/brand/favicon.png" />
   <script>
@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-page="today">
-  <a class="skip-link" href="#main">Skip to today</a>
+  <a class="skip-link" href="#main">Skip to content</a>
 
   <!-- Icon sprite -->
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -147,11 +147,18 @@
           <svg class="ico"><use href="#i-calendar"></use></svg>
           <span class="nav-text">Planner</span>
         </a>
+        <a class="nav-item" href="#/focus" data-page="focus" title="Focus session">
+          <svg class="ico"><use href="#i-clock"></use></svg>
+          <span class="nav-text">Focus session</span>
+        </a>
         <p class="nav-label">Care &amp; habits</p>
         <a class="nav-item" href="#/care" data-page="care" title="Everyday care">
           <svg class="ico"><use href="#i-heart"></use></svg>
           <span class="nav-text">Everyday care</span>
         </a>
+        <a class="nav-item nav-subitem" href="#/movement" data-page="movement" title="Movement"><svg class="ico"><use href="#i-activity"></use></svg><span class="nav-text">Movement</span></a>
+        <a class="nav-item nav-subitem" href="#/mood" data-page="mood" title="Mood Studio"><svg class="ico"><use href="#i-care-mood"></use></svg><span class="nav-text">Mood Studio</span></a>
+        <a class="nav-item nav-subitem" href="#/body" data-page="body" title="Body Progress"><svg class="ico"><use href="#i-scale"></use></svg><span class="nav-text">Body Progress</span></a>
         <p class="nav-label">Together</p>
         <a class="nav-item" href="#/money" data-page="money" title="Money">
           <svg class="ico"><use href="#i-wallet"></use></svg>
@@ -194,18 +201,18 @@
         </div>
 
         <div class="topbar-actions">
-          <button class="search-btn" type="button" data-action="search" aria-label="Search your day">
+          <button class="search-btn" type="button" data-action="search" aria-label="Find a page or quick action">
             <svg class="ico"><use href="#i-search"></use></svg>
-            <span class="search-placeholder">Search your day…</span>
+            <span class="search-placeholder">Find a page or action…</span>
             <kbd>Ctrl K</kbd>
           </button>
 
           <div class="persona-switch" role="tablist" aria-label="Choose whose view to open">
-            <button class="persona-btn is-active" type="button" role="tab" aria-selected="true" data-persona="poppy">
+            <button class="persona-btn is-active" type="button" role="tab" aria-label="Poppy" aria-controls="main" aria-selected="true" data-persona="poppy">
               <img src="public/art/avatar-poppy.jpg" alt="" />
               <span>Poppy</span>
             </button>
-            <button class="persona-btn" type="button" role="tab" aria-selected="false" data-persona="tany">
+            <button class="persona-btn" type="button" role="tab" aria-label="Tany" aria-controls="main" aria-selected="false" data-persona="tany">
               <img src="public/art/avatar-tany.jpg" alt="" />
               <span>Tany</span>
             </button>
@@ -225,9 +232,8 @@
             </div>
           </div>
 
-          <button class="profile-btn" type="button" data-action="settings" aria-label="Open settings">
-            <img id="profileAvatar" src="public/art/avatar-poppy.jpg" alt="" />
-            <span class="profile-status" aria-hidden="true"></span>
+          <button class="icon-btn profile-btn" type="button" data-action="settings" aria-label="Open settings" title="Settings">
+            <svg class="ico" aria-hidden="true"><use href="#i-sliders"></use></svg>
           </button>
         </div>
       </header>
@@ -412,7 +418,7 @@
               <h2 id="wellnessTitle">Everyday care</h2>
             </div>
             <div class="wellness-tools">
-              
+
               <button class="btn btn-secondary btn-small care-customize-btn" type="button" data-action="customize-care" id="careCustomizeBtn">
                 <svg class="ico"><use href="#i-sliders"></use></svg>
                 <span>Make Everyday Care yours</span>
@@ -545,6 +551,7 @@
                     <button class="chip-btn" type="button" data-well-add="250">+250 ml</button>
                     <button class="chip-btn" type="button" data-well-add="500">+500 ml</button>
                   </div>
+                  <button class="link-btn well-undo" id="waterUndo" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-reset"></use></svg><span>Undo</span></button>
                   <form class="well-form" id="waterForm" data-well-form="water" novalidate>
                     <label class="well-entry" id="waterEntry">
                       <span class="sr-only">Custom water amount in millilitres</span>
@@ -566,12 +573,12 @@
               </details>
             </article>
 
-            <!-- Protein & body -->
+            <!-- Calories & plate (the Protein tab still logs grams) -->
             <article class="well-card well-vessel well-protein" data-well="protein" data-size="normal" aria-labelledby="proteinTitle">
               <header class="well-card-head">
                 <div class="well-title">
                   <span class="well-icon well-icon-protein"><svg class="ico" aria-hidden="true"><use href="#i-care-protein"></use></svg></span>
-                  <div><p class="eyebrow" id="proteinEyebrow">Protein</p><h3 id="proteinTitle">Poppy’s body</h3></div>
+                  <div><p class="eyebrow" id="proteinEyebrow">Poppy’s plate</p><h3 id="proteinTitle">Calories</h3></div>
                 </div>
                 <div class="well-head-tools">
                   <span class="well-pct" id="proteinPct">0%</span>
@@ -580,7 +587,7 @@
               </header>
               <div class="well-stage">
                 <div class="body-wrap">
-                  <div class="body-figure" id="proteinBody" role="img" style="--fill: 0" aria-label="Poppy’s protein body, 0 of 90 grams">
+                  <div class="body-figure" id="proteinBody" role="img" style="--fill: 0" aria-label="Poppy’s plate, 0 of 2,000 kilocalories">
                     <img class="body-img body-ghost body-art" src="public/art/poppy-protein.webp" alt="" draggable="false" />
                     <span class="body-fill">
                       <img class="body-img body-color body-art" src="public/art/poppy-protein.webp" alt="" draggable="false" />
@@ -590,23 +597,23 @@
                   </div>
                 </div>
                 <div class="vessel-readout">
-                  <p class="well-figure"><strong id="proteinValue">0</strong><span class="well-goal" id="proteinGoalLabel">/ 90 g</span></p>
-                  <div class="metric-tabs" id="proteinMetrics" role="tablist" aria-label="Nutrient shown on the figure">
-                    <button class="metric-tab is-on" type="button" role="tab" data-protein-metric="protein" aria-selected="true">Protein</button>
-                    <button class="metric-tab" type="button" role="tab" data-protein-metric="hydration" aria-selected="false">Hydration</button>
+                  <p class="well-figure"><strong id="proteinValue">0</strong><span class="well-goal" id="proteinGoalLabel">/ 2,000 kcal</span></p>
+                  <div class="metric-tabs" id="proteinMetrics" role="tablist" aria-label="Nutrient shown on the plate">
+                    <button class="metric-tab" type="button" role="tab" data-protein-metric="protein" aria-selected="false">Protein</button>
+                    <button class="metric-tab is-on" type="button" role="tab" data-protein-metric="calories" aria-selected="true">Calories</button>
                     <button class="metric-tab" type="button" role="tab" data-protein-metric="fibre" aria-selected="false" hidden>Fibre</button>
                     <button class="metric-tab" type="button" role="tab" data-protein-metric="calcium" aria-selected="false" hidden>Calcium</button>
                   </div>
                   <p class="well-status" id="proteinStatus"></p>
                   <div class="well-quick" id="proteinQuick">
-                    <button class="chip-btn" type="button" data-well-add="20">Snack <b>+20</b></button>
-                    <button class="chip-btn" type="button" data-well-add="30">Meal <b>+30</b></button>
+                    <button class="chip-btn" type="button" data-well-add="100">Snack +100 kcal</button>
+                    <button class="chip-btn" type="button" data-well-add="300">Meal +300 kcal</button>
                   </div>
                   <form class="well-form" id="proteinForm" data-well-form="protein" novalidate>
                     <label class="well-entry" id="proteinEntry">
                       <span class="sr-only">Custom amount</span>
-                      <input id="proteinInput" name="amount" type="number" inputmode="numeric" min="1" max="500" step="1" placeholder="Enter g" autocomplete="off" />
-                      <span class="well-entry-unit" id="proteinUnit">g</span>
+                      <input id="proteinInput" name="amount" type="number" inputmode="numeric" min="1" max="2000" step="10" placeholder="Enter kcal" autocomplete="off" />
+                      <span class="well-entry-unit" id="proteinUnit">kcal</span>
                     </label>
                     <button class="btn btn-secondary btn-small" type="submit">Add</button>
                   </form>
@@ -618,7 +625,7 @@
                 <button class="link-btn well-reset" id="proteinReset" type="button" data-well-reset="protein" hidden>Reset</button>
               </footer>
               <details class="well-log">
-                <summary><span id="proteinLogTitle">Protein log</span><span class="well-log-count" id="proteinLogCount">0 entries</span></summary>
+                <summary><span id="proteinLogTitle">Calories log</span><span class="well-log-count" id="proteinLogCount">0 entries</span></summary>
                 <ul class="well-log-list" id="proteinLog"></ul>
               </details>
             </article>
@@ -639,13 +646,21 @@
                 <div class="sleep-clock" id="sleepClock" role="group" aria-label="Sleep clock. Drag the two handles to set bedtime and wake-up time.">
                   <svg class="sleep-dial" viewBox="0 0 100 100" focusable="false">
                     <defs>
-                      <radialGradient id="sleepSkyGrad" cx="38%" cy="30%" r="75%">
-                        <stop offset="0" class="sky-stop-1"/>
-                        <stop offset="1" class="sky-stop-2"/>
+                      <linearGradient id="sleepCase" x2=".65" y2="1">
+                        <stop offset="0" stop-color="var(--clock-case-light)"/>
+                        <stop offset=".5" stop-color="var(--clock-case-mid)"/>
+                        <stop offset="1" stop-color="var(--clock-case-dark)"/>
+                      </linearGradient>
+                      <radialGradient id="sleepNightFace" cx="30%" cy="16%" r="90%">
+                        <stop offset="0" stop-color="var(--clock-face-light)"/>
+                        <stop offset=".72" stop-color="var(--clock-face-mid)"/>
+                        <stop offset="1" stop-color="#141824"/>
                       </radialGradient>
                     </defs>
-                    <circle class="dial-bezel" cx="50" cy="50" r="49"/>
-                    <circle class="dial-face" cx="50" cy="50" r="46" fill="url(#sleepSkyGrad)"/>
+                    <rect class="dial-case-base" x="1" y="3" width="98" height="96" rx="100"/>
+                    <rect class="dial-case-shell" x="1.6" y="1.5" width="96.8" height="94" rx="100"/>
+                    <circle class="dial-bezel" cx="50" cy="50" r="45.6"/>
+                    <circle class="dial-face" cx="50" cy="50" r="44.3"/>
                     <g id="sleepTicks" class="dial-ticks"></g>
                     <g class="dial-numbers" text-anchor="middle" dominant-baseline="central" aria-hidden="true">
                       <text x="50" y="24">00</text><text x="75" y="50">06</text>
@@ -656,24 +671,42 @@
                     <circle class="dial-arc" id="sleepArc" cx="50" cy="50" r="42" transform="rotate(-90 50 50)"/>
                     <g class="dial-hand dial-hand-bed" id="sleepBedHandle" data-sleep-handle="bed" role="slider" tabindex="0" aria-label="Bedtime" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="1380" aria-valuetext="11:00 pm">
                       <line x1="50" y1="50" x2="50" y2="17"/>
+                      <path class="dial-needle" d="M50 13l2 8-.9 30h-2.2L48 21Z"/>
                       <circle class="handle-knob" cx="50" cy="10" r="4.6"/>
+                      <path class="dial-handle-mark" d="M51.6 11a2.2 2.2 0 0 1-2.5-3 2.25 2.25 0 1 0 2.5 3Z"/>
                       <circle class="handle-hit" cx="50" cy="10" r="11"/>
                     </g>
                     <g class="dial-hand dial-hand-wake" id="sleepWakeHandle" data-sleep-handle="wake" role="slider" tabindex="0" aria-label="Wake-up time" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="420" aria-valuetext="07:00 am">
                       <line x1="50" y1="50" x2="50" y2="22"/>
+                      <path class="dial-needle" d="M50 13l1.5 7-.65 31h-1.7l-.65-31Z"/>
                       <circle class="handle-knob" cx="50" cy="10" r="4.6"/>
+                      <circle class="dial-handle-mark" cx="50" cy="10" r="1.65"/>
                       <circle class="handle-hit" cx="50" cy="10" r="11"/>
                     </g>
                     <circle class="dial-hub" cx="50" cy="50" r="2.6"/>
+                    <path class="dial-glass-shine" d="M11 34a42 42 0 0 1 25-24M68 88a42 42 0 0 0 17-13"/>
                   </svg>
+                  <button class="sleep-clock-touch" type="button" aria-label="Light up the sleep clock"></button>
                 </div>
                 <div class="sleep-side">
+                  <span class="sleep-reading-label" id="sleepPreviewLabel">Duration preview</span>
                   <p class="sleep-readout"><strong id="sleepValue">8h 00m</strong><small id="sleepGoalSmall">of 8 h</small></p>
                   <p class="sleep-deficit" id="sleepDeficit">On target</p>
-                  <div class="sleep-inputs">
-                    <label class="sleep-time"><span>Bed</span><input type="time" id="sleepBedInput" value="23:00" step="300" aria-label="Bedtime" /></label>
-                    <label class="sleep-time"><span>Wake</span><input type="time" id="sleepWakeInput" value="07:00" step="300" aria-label="Wake-up time" /></label>
+                  <div class="sleep-hand-selectors" role="group" aria-label="Select a clock hand">
+                    <button class="sleep-time-select" type="button" data-sleep-select="bed" aria-controls="sleepBedHandle" aria-pressed="false">
+                      <svg class="ico" aria-hidden="true"><use href="#i-moon"></use></svg><span>Bed <strong id="sleepBedTime">11:00 PM</strong></span>
+                    </button>
+                    <button class="sleep-time-select" type="button" data-sleep-select="wake" aria-controls="sleepWakeHandle" aria-pressed="false">
+                      <svg class="ico" aria-hidden="true"><use href="#i-sun"></use></svg><span>Wake <strong id="sleepWakeTime">07:00 AM</strong></span>
+                    </button>
                   </div>
+                  <details class="sleep-exact-times">
+                    <summary>Enter exact times</summary>
+                    <div class="sleep-inputs">
+                      <label class="sleep-time"><span>Bed</span><input type="time" id="sleepBedInput" value="23:00" step="300" aria-label="Bedtime" /></label>
+                      <label class="sleep-time"><span>Wake</span><input type="time" id="sleepWakeInput" value="07:00" step="300" aria-label="Wake-up time" /></label>
+                    </div>
+                  </details>
                   <p class="sleep-hint" id="sleepHint">11:00 pm → 7:00 am</p>
                   <div class="sleep-tools">
                     <span class="sleep-saved" id="sleepSaved" role="status" aria-live="polite">Autosaves</span>
@@ -760,7 +793,7 @@
             <!-- Movement trail -->
             <article class="well-card well-move movement-card" data-well="move" data-size="normal" aria-labelledby="moveTitle">
               <button type="button" class="movement-open" id="movementOpen" aria-label="Open Movement">
-                <span id="moveTitle">Movement</span>
+                <span class="movement-mini-title"><span class="well-icon" aria-hidden="true"><svg class="ico"><use href="#i-activity"></use></svg></span><span id="moveTitle">Movement</span></span>
                 <span class="movement-scene" id="movementMiniScene" aria-hidden="true"></span>
                 <span id="movementMiniProgress" class="movement-progress"></span>
               </button>
@@ -827,7 +860,7 @@
             <article class="well-card well-weight bp-card" data-well="weight" data-size="expanded" aria-labelledby="weightTitle">
               <header class="well-card-head"><div class="well-title"><span class="well-icon well-icon-weight"><svg class="ico" aria-hidden="true"><use href="#i-scale"></use></svg></span><h3 id="weightTitle">Body Progress</h3></div><button class="well-grip" type="button" data-care-drag aria-label="Rearrange Body Progress"><svg class="ico" aria-hidden="true"><use href="#i-grip"></use></svg></button></header>
               <div class="bp-quick"><button class="bp-scale" type="button" data-bp-action="open"><span>Digital scale</span><strong id="bpQuickValue">—</strong><small id="bpLastDate"></small></button><div><div id="bpMini"></div><p id="bpQuickInsight"></p></div></div>
-              <form id="bpQuickForm" class="bp-row"><label class="sr-only" for="bpQuickInput">Quick weight entry</label><input id="bpQuickInput" required maxlength="120" placeholder="e.g. 62.4 kg"><button class="btn btn-secondary btn-small">Log weight</button></form>
+              <form id="bpQuickForm" class="bp-row"><label class="care-weight-value" for="bpQuickInput">Weight<input id="bpQuickInput" required maxlength="120" placeholder="e.g. 62.4"></label><label class="care-weight-unit" for="bpQuickUnit">Unit<select id="bpQuickUnit"><option value="kg">kg</option><option value="lb">lb</option></select></label><button class="btn btn-primary btn-small">Log weight</button></form>
               <p id="bpQuickStatus" class="bp-status" role="status"></p><button class="link-btn" type="button" data-bp-action="open">Open Body Progress →</button>
             </article>
           </div>
@@ -898,6 +931,7 @@
               </div>
               <div class="planner-views" role="group" aria-label="Calendar view">
                 <button class="btn btn-secondary btn-small" type="button" data-planner-today>Today</button>
+                <button class="btn btn-secondary btn-small" type="button" data-planner-mode="day" aria-pressed="false">Day</button>
                 <button class="btn btn-secondary btn-small" type="button" data-planner-mode="week" aria-pressed="true">Week</button>
                 <button class="btn btn-secondary btn-small" type="button" data-planner-mode="month" aria-pressed="false">Month</button>
               </div>
@@ -906,16 +940,24 @@
             <form class="pq-form" id="plannerQuickForm" novalidate autocomplete="off">
               <span class="pq-mark" aria-hidden="true"><svg class="ico"><use href="#i-sparkles"></use></svg></span>
               <label class="sr-only" for="plannerQuickInput">Quick add a plan in plain words</label>
-              <input class="pq-input" id="plannerQuickInput" type="text" maxlength="160" placeholder="Quick add — “Deep work tomorrow 9–11am”, “Gym every Mon, Wed, Fri 7am”, “Dinner with Tany Friday 7pm”" />
+              <input class="pq-input" id="plannerQuickInput" type="text" maxlength="160" placeholder="Try “Dinner Friday at 7pm”" />
               <button class="btn btn-primary btn-small pq-submit" type="submit" id="plannerQuickAdd"><svg class="ico"><use href="#i-plus"></use></svg><span>Add</span></button>
             </form>
             <div class="pq-preview" id="plannerQuickPreview" hidden aria-live="polite"></div>
+            <form class="pt-quick-edit pt-form" id="plannerQuickEdit" hidden>
+              <label>Date<input name="date" type="date" required></label>
+              <label>Time<input name="time" type="time"><small>Blank uses a suggested time</small></label>
+              <label>Minutes<input name="duration" type="number" min="5" max="720" required></label>
+              <label>Repeat<select name="repeat"><option value="parsed">Use current rule</option><option value="once">Does not repeat</option><option value="daily">Daily</option><option value="weekday">Weekdays</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+              <label data-pt-repeat-count hidden>Occurrences<input name="count" type="number" min="2" max="60" value="6"></label>
+              <button class="btn btn-secondary btn-small" type="submit">Update preview</button>
+              <button class="link-btn" type="button" data-pt-quick-close>Cancel</button>
+            </form>
             <p class="pq-error" id="plannerQuickError" role="alert" hidden></p>
-
-            <div class="planner-stats" id="plannerStats" aria-label="Selected day at a glance"></div>
 
             <div class="planner-weekdays" id="plannerWeekdays" aria-hidden="true" hidden></div>
             <div class="week-days" id="weekDays" role="group" aria-label="Calendar dates"></div>
+            <section class="pt-day-brief" id="plannerDayBrief" aria-label="Plan your day"></section>
 
             <div class="planner-layout">
               <div class="planner-main">
@@ -927,13 +969,14 @@
                     </div>
                     <div class="pt-timeline-tools">
                       <div class="pt-zoomers" role="group" aria-label="Timeline range">
-                        <button class="pt-seg" type="button" data-pt-zoom="day" aria-pressed="true">Day</button>
+                        <button class="pt-seg" type="button" data-pt-zoom="day" aria-pressed="true">6 am+</button>
                         <button class="pt-seg" type="button" data-pt-zoom="full" aria-pressed="false">24h</button>
                       </div>
                     </div>
                   </header>
                   <div class="pt-banners" id="plannerBanners"></div>
                   <div class="pt-timeline-scroll" id="plannerTimelineScroll">
+                    <div class="pt-week-columns" id="plannerWeekColumns" hidden></div>
                     <div class="pt-timeline" id="plannerTimeline"></div>
                   </div>
                   <p class="pt-timeline-hint" id="plannerTimelineHint">Drag a block to move it · pull the bottom edge to resize · double-click to edit</p>
@@ -950,15 +993,35 @@
                   <div id="plannerCarryover" hidden></div>
                 </section>
 
-                <section class="consistency" aria-labelledby="consistencyTitle">
-                  <div class="consistency-head"><h3 id="consistencyTitle">Consistency</h3><span id="consistencySummary"></span></div>
-                  <div class="consistency-scroll"><div id="consistencyGrid" class="consistency-grid" role="group" aria-label="Completed plans by scheduled date"></div></div>
-                  <div class="consistency-legend" aria-label="Color scale from zero to four or more completed plans">
-                    <span>Fewer plans</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>More plans</span>
-                  </div>
-                </section>
               </div>
 
+              <details class="planner-review">
+                <summary>Review week</summary>
+                <div class="planner-review-content">
+                <section class="consistency" data-consistency-scope="week" aria-labelledby="consistencyTitle">
+                  <header class="consistency-bar">
+                    <h3 id="consistencyTitle">Consistency</h3>
+                    <label class="consistency-filter"><span class="sr-only">Filter consistency by category</span>
+                      <select data-consistency-category aria-label="Filter consistency by category"><option value="">All plans</option><option value="work">Work</option><option value="health">Health</option><option value="home">Home</option><option value="social">Social</option><option value="rest">Rest</option><option value="learn">Learning</option><option value="personal">Personal</option></select>
+                    </label>
+                    <div class="consistency-year" role="group" aria-label="Year">
+                      <button type="button" data-consistency-year="-1" aria-label="Previous year">‹</button>
+                      <output data-consistency-year-label aria-live="polite">2026</output>
+                      <button type="button" data-consistency-year="1" aria-label="Next year">›</button>
+                    </div>
+                  </header>
+                  <div class="consistency-board">
+                    <div class="consistency-days" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+                    <div class="consistency-scroll">
+                      <div id="consistencyMonths" class="consistency-months" aria-hidden="true"></div>
+                      <div id="consistencyGrid" class="consistency-grid" role="group" aria-label="Completed plans by scheduled date"></div>
+                    </div>
+                  </div>
+                  <footer class="consistency-foot">
+                    <p id="consistencySummary" class="consistency-day"></p>
+                    <div class="consistency-legend" aria-label="Color scale from zero to four or more completed plans"><span>Less</span><i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i><span>More</span></div>
+                  </footer>
+                </section>
               <aside class="planner-rail" aria-label="Planner insights">
                 <section class="pt-card pt-clock-card" aria-labelledby="ptClockTitle">
                   <header class="pt-card-head"><div class="pt-card-title"><h3 id="ptClockTitle">24-hour view</h3></div><span class="pt-chip" id="ptClockNow"></span></header>
@@ -1002,7 +1065,13 @@
                   <div class="pt-free" id="plannerFree"></div>
                 </section>
               </aside>
+                </div>
+              </details>
             </div>
+            <dialog class="pt-planning-dialog" id="plannerActionDialog" aria-labelledby="plannerActionTitle">
+              <header><h3 id="plannerActionTitle"></h3><button class="pt-iconbtn" type="button" data-pt-dialog-close aria-label="Close">✕</button></header>
+              <div id="plannerActionBody"></div>
+            </dialog>
           </section>
 
         <!-- D2. Money - shared household ledger -->
@@ -1021,12 +1090,9 @@
                   <h3 id="moneyMonth" aria-live="polite">This month</h3>
                   <button class="btn btn-secondary btn-small money-arrow" type="button" data-money-step="1" aria-label="Next month"><svg class="ico"><use href="#i-chevron-right"></use></svg></button>
                 </div>
-                <select class="money-currency" id="moneyCurrency" aria-label="Currency">
-                  <option value="INR">&#8377; INR</option>
-                  <option value="USD">$ USD</option>
-                  <option value="EUR">&#8364; EUR</option>
-                  <option value="GBP">&#163; GBP</option>
-                </select>
+                <label class="money-currency-field"><span class="money-label">Totals in</span><select class="money-currency" id="moneyCurrency">
+                    <option value="INR">INR</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option>
+                </select></label>
               </header>
               <div class="money-figures">
                 <div class="money-figure"><span class="money-label">Spent</span><strong id="moneySpent">&#8377;0</strong></div>
@@ -1037,9 +1103,9 @@
                 <div class="money-budget-track" id="moneyBudgetMeter" role="progressbar" aria-label="Budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="moneyBudgetFill"></span></div>
                 <p class="money-budget-note" id="moneyBudgetNote">No monthly budget set.</p>
                 <form class="money-budget-form" id="moneyBudgetForm" novalidate>
-                  <label class="sr-only" for="moneyBudgetInput">Monthly budget</label>
-                  <span class="money-sign" data-fin-sign>&#8377;</span>
-                  <input id="moneyBudgetInput" name="budget" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Monthly budget" autocomplete="off" />
+                  <label class="sr-only" for="moneyBudgetInput">Recurring monthly budget</label>
+                  <span class="money-sign" id="moneyBudgetSign">&#8377;</span>
+                  <input id="moneyBudgetInput" name="budget" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Recurring budget" autocomplete="off" />
                   <button class="btn btn-secondary btn-small" type="submit">Set budget</button>
                 </form>
                 <p class="form-error money-error" id="moneyBudgetError" role="alert" hidden></p>
@@ -1049,6 +1115,7 @@
 
             <article class="money-card money-entry">
               <form class="money-form" id="moneyForm" novalidate>
+                <h3 id="moneyFormTitle">New entry</h3>
                 <div class="money-type-toggle" id="moneyTypeToggle" role="group" aria-label="Entry type">
                   <button class="money-type is-on" type="button" data-money-type="expense" aria-pressed="true">Expense</button>
                   <button class="money-type" type="button" data-money-type="income" aria-pressed="false">Income</button>
@@ -1056,12 +1123,16 @@
                 <div class="money-fields">
                   <label class="money-field money-field-amount" for="moneyAmount">
                     <span class="money-label">Amount</span>
-                    <span class="money-amount-wrap"><span class="money-sign" data-fin-sign>&#8377;</span><input id="moneyAmount" name="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" autocomplete="off" /></span>
+                    <span class="money-amount-wrap"><span class="money-sign" id="moneyEntrySign">&#8377;</span><input id="moneyAmount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0" autocomplete="off" /></span>
                   </label>
                   <label class="money-field money-field-title" for="moneyTitleInput">
                     <span class="money-label">Description</span>
                     <input id="moneyTitleInput" name="title" type="text" maxlength="60" placeholder="What was it for?" autocomplete="off" />
                   </label>
+                </div>
+                <div class="money-fields money-record-fields">
+                  <label class="money-field"><span class="money-label">Transaction date</span><input id="moneyDate" type="date" required /></label>
+                  <label class="money-field"><span class="money-label">Entry currency</span><select id="moneyEntryCurrency"><option value="INR">INR</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label>
                 </div>
                 <div class="money-field">
                   <span class="money-label">Category</span>
@@ -1073,6 +1144,7 @@
                 </div>
                 <p class="form-error money-error" id="moneyError" role="alert" hidden></p>
                 <div class="money-form-actions">
+                  <button class="btn btn-secondary btn-small" type="button" id="moneyCancelEdit" hidden>Cancel edit</button>
                   <button class="btn btn-primary" type="submit" id="moneySubmit"><svg class="ico"><use href="#i-plus"></use></svg><span id="moneySubmitLabel">Add expense</span></button>
                 </div>
               </form>
@@ -1124,6 +1196,36 @@
         </section>
 
         <section id="bodyProgress" data-page="body" aria-labelledby="bpTitle"></section>
+        <section id="focusGarden" data-page="focus" aria-labelledby="focusGardenTitle">
+          <header class="focus-garden-head"><h2 id="focusGardenTitle">Focus session</h2><div class="focus-garden-head-actions"><button class="btn btn-primary btn-small" type="button" id="focusOpenFull"><span aria-hidden="true">⛶</span> Open focus space</button><a class="home-open-link" href="#/today">Back to Today ↗</a></div></header>
+          <div class="focus-garden-grid">
+            <div class="focus-garden-scene" id="focusGardenScene" data-state="idle" role="img" aria-label="Focus room: black and white until you focus.">
+              <img class="focus-room" src="public/art/focus-session.png" alt="" draggable="false">
+              <div class="focus-room-glow" aria-hidden="true"></div>
+              <div class="focus-garden-stage-wrap">
+                <span class="focus-garden-stage" id="focusGardenStage"></span>
+                <span class="focus-garden-meter" aria-hidden="true"><span></span></span>
+              </div>
+            </div>
+            <div class="focus-garden-controls">
+              <h3 id="focusGardenSession">Make time to focus</h3>
+              <output id="focusGardenClock" aria-label="Time remaining">25:00</output>
+              <p id="focusGardenStatus"></p>
+              <form id="focusGardenSetup">
+                <label>Focus time <select id="focusGardenMinutes"><option value="15">15 minutes</option><option value="25" selected>25 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></label>
+                <label>Link a plan <select id="focusGardenPlan"><option value="">No plan</option></select></label>
+                <button class="btn btn-primary" type="submit">Start focus</button>
+              </form>
+              <div id="focusGardenActions" class="focus-garden-actions" hidden>
+                <button class="btn btn-primary" id="focusGardenPause" type="button">Pause</button>
+                <button class="btn btn-secondary" id="focusGardenStop" type="button">Finish session</button>
+              </div>
+            </div>
+          </div>
+          <section class="focus-garden-history" aria-labelledby="focusGardenHistoryTitle">
+            <h3 id="focusGardenHistoryTitle">Recent focus</h3><ul id="focusGardenHistory"></ul>
+          </section>
+        </section>
         <section id="moodStudio" data-page="mood" aria-labelledby="moodStudioTitle">
           <header class="ms-header">
             <button type="button" class="btn btn-secondary btn-small" id="msBack">← Everyday care</button>
@@ -1357,13 +1459,20 @@
     <a href="#/care" data-page="care" aria-label="Everyday care">
       <svg class="ico"><use href="#i-heart"></use></svg><span>Care</span>
     </a>
-    <a href="#/money" data-page="money" aria-label="Money">
-      <svg class="ico"><use href="#i-wallet"></use></svg><span>Money</span>
-    </a>
     <a href="#/notes" data-page="notes" aria-label="Little notes">
-      <svg class="ico"><use href="#i-mail"></use></svg><span>Letter</span>
+      <svg class="ico"><use href="#i-mail"></use></svg><span>Little notes</span>
     </a>
+    <button type="button" data-action="directory" aria-label="More pages" aria-haspopup="dialog" aria-controls="pageDirectory"><svg class="ico"><use href="#i-more"></use></svg><span>More</span></button>
   </nav>
+
+  <div class="modal-backdrop" id="pageDirectory" hidden>
+    <div class="modal page-directory" role="dialog" aria-modal="true" aria-labelledby="pageDirectoryTitle">
+      <button class="modal-close" type="button" data-close aria-label="Close"><svg class="ico"><use href="#i-x"></use></svg></button>
+      <h2 id="pageDirectoryTitle">More pages</h2>
+      <nav id="pageDirectoryLinks" aria-label="More pages"></nav>
+      <button class="btn btn-secondary" type="button" data-action="settings"><svg class="ico"><use href="#i-sliders"></use></svg>Settings</button>
+    </div>
+  </div>
 
   <!-- Row context menu -->
   <div class="context-menu" id="rowMenu" role="menu" aria-label="Plan options" hidden></div>
@@ -1480,8 +1589,8 @@
           <fieldset class="field field-who">
             <legend>Who is it for?</legend>
             <div class="who-picker">
-              <label><input type="radio" name="owner" value="us" checked /><span><svg class="ico ico-fill"><use href="#i-heart-fill"></use></svg>Together</span></label>
-              <label><input type="radio" name="owner" value="tany" /><span><img src="public/art/avatar-tany.jpg" alt="" />Tany</span></label>
+              <label><input type="radio" name="owner" value="tany" checked /><span><img src="public/art/avatar-tany.jpg" alt="" />Only Tany</span></label>
+              <label><input type="radio" name="owner" value="us" /><span><svg class="ico ico-fill"><use href="#i-heart-fill"></use></svg>Together · both views</span></label>
             </div>
           </fieldset>
         </div>
@@ -1686,6 +1795,42 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button class="toast-undo" type="button" id="toastUndo" hidden>Undo</button></div>
   <div class="burst" id="burst" aria-hidden="true"></div>
+  <div class="focus-full" id="focusFullscreen" hidden data-state="idle" role="dialog" aria-modal="true" aria-labelledby="focusFullTitle">
+    <img class="focus-room focus-full-bg" src="public/art/focus-session.png" alt="" draggable="false">
+    <div class="focus-room-glow focus-full-glow" aria-hidden="true"></div>
+    <div class="focus-full-shade" aria-hidden="true"></div>
+    <div class="focus-full-inner">
+      <header class="focus-full-top">
+        <span class="focus-full-brand" id="focusFullTitle">Focus session</span>
+        <button class="focus-full-exit" id="focusFullExit" type="button" aria-label="Close focus space">Close <span aria-hidden="true">✕</span></button>
+      </header>
+      <div class="focus-full-main">
+        <p class="focus-full-session" id="focusFullSession">Make time to focus</p>
+        <output class="focus-full-clock" id="focusFullClock" aria-label="Time remaining">25:00</output>
+        <p class="focus-full-status" id="focusFullStatus"></p>
+        <div class="focus-full-actions" id="focusFullActions" hidden>
+          <button class="focus-full-primary" id="focusFullPause" type="button">Pause</button>
+          <button class="focus-full-secondary" id="focusFullStop" type="button">Finish session</button>
+        </div>
+        <form class="focus-full-setup" id="focusFullSetup">
+          <label>Focus time
+            <select id="focusFullMinutes"><option value="15">15 minutes</option><option value="25" selected>25 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select>
+          </label>
+          <label>Link a plan
+            <select id="focusFullPlan"><option value="">No plan</option></select>
+          </label>
+          <button class="focus-full-primary" type="submit"><span aria-hidden="true">▶</span> Start focus</button>
+        </form>
+      </div>
+      <footer class="focus-full-foot">
+        <div class="focus-full-stage-wrap">
+          <span class="focus-full-stage" id="focusFullStage"></span>
+          <span class="focus-garden-meter focus-full-meter" aria-hidden="true"><span></span></span>
+        </div>
+        <span class="focus-full-history" id="focusFullHistory"></span>
+      </footer>
+    </div>
+  </div>
   <link rel="stylesheet" href="planner.css" />
   <link rel="stylesheet" href="movement.css" />
   <script src="planner.js"></script>
@@ -1695,6 +1840,15 @@
   <link rel="stylesheet" href="body-progress.css">
   <link rel="stylesheet" href="sleep.css">
   <script src="body-progress.js"></script>
+  <link rel="stylesheet" href="home.css" />
+  <script src="today-quick.js"></script>
+  <script src="home.js"></script>
+  <link rel="stylesheet" href="care-polish.css" />
+  <link rel="stylesheet" href="care-workspace.css" />
+  <link rel="stylesheet" href="today-refinement.css" />
+  <script src="care-polish.js"></script>
+  <link rel="stylesheet" href="focus.css" />
+  <script src="focus.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

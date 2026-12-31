@@ -31,7 +31,7 @@
   const CARE_DEFAULT_SIZES = { mood: "expanded", basics: "expanded", weight: "expanded" };
   const CARE_CATALOG = [
     { id: "water", label: "Water", icon: "i-droplet" },
-    { id: "protein", label: "Protein & body", icon: "i-utensils" },
+    { id: "protein", label: "Calories", icon: "i-utensils" },
     { id: "sleep", label: "Sleep", icon: "i-moon" },
     { id: "mood", label: "Mood", icon: "i-heart" },
     { id: "move", label: "Movement", icon: "i-activity" },
@@ -201,10 +201,11 @@
       mood: 0,
       energy: 0,
       basics: Object.assign({}, ids),
-      nutrients: { fibre: 0, calcium: 0 },
-      logs: { water: [], protein: [], fibre: [], calcium: [], sleep: [], naps: [], mood: [], energy: [], move: [], checkin: [], weight: [] },
+      nutrients: { fibre: 0, calcium: 0, calories: 0 },
+      logs: { water: [], protein: [], fibre: [], calcium: [], calories: [], sleep: [], naps: [], mood: [], energy: [], move: [], checkin: [], weight: [] },
       sleepSheet: { bed: 1380, wake: 420, awake: 0, quality: 0, notes: "", date: planDateKey() },
-      proteinMetric: "protein",
+      proteinMetric: "calories",
+      nutritionView: "calories",
       checkedBasics: { date: planDateKey(), ids: {} },
       customValues: {},
       checkinDraft: null,
@@ -212,7 +213,7 @@
         order: CARE_DEFAULT_ORDER.slice(),
         hidden: [],
         sizes: { ...CARE_DEFAULT_SIZES },
-        targets: { water: 2000, protein: 90, fibre: 0, calcium: 0, sleep: 480, move: 30, runKm: 3 },
+        targets: { water: 2000, protein: 90, fibre: 0, calcium: 0, calories: 2000, sleep: 480, move: 30, runKm: 3 },
         glass: 250,
         bottle: 500,
         basics: [
@@ -229,7 +230,7 @@
 
   // Shared household ledger: entries dated by the real day, budget per month.
   function makeFinance() {
-    return { currency: "INR", month: null, budget: 0, entries: [] };
+    return { currency: "INR", month: null, budget: 0, budgetCurrency: "INR", entries: [] };
   }
 
   // Planner intelligence data (additive, inside the same save).
@@ -265,7 +266,17 @@
   function sanitizePlannerPrefs(raw) {
     const src = raw && typeof raw === "object" ? raw : {};
     const cap = Math.round(Number(src.capacityMin));
-    return { capacityMin: Number.isFinite(cap) ? Math.min(1080, Math.max(120, cap)) : 480, energyAware: src.energyAware !== false };
+    const byProfile = {};
+    for (const person of ["poppy", "tany"]) {
+      const saved = src.byProfile?.[person];
+      const minute = (key, fallback) => Number.isInteger(saved?.[key]) && saved[key] >= 0 && saved[key] < 1440 ? saved[key] : fallback;
+      byProfile[person] = {
+        quietStart: minute("quietStart", 1380), quietEnd: minute("quietEnd", 360),
+        focusStart: minute("focusStart", 540), focusEnd: minute("focusEnd", 720),
+        buffer: Number.isInteger(saved?.buffer) ? Math.max(0, Math.min(90, saved.buffer)) : 0
+      };
+    }
+    return { capacityMin: Number.isFinite(cap) ? Math.min(1080, Math.max(120, cap)) : 480, energyAware: src.energyAware !== false, byProfile };
   }
 
   function sanitizePlannerStats(raw) {
@@ -279,13 +290,16 @@
 
   function sanitizePlannerFocus(raw, plans) {
     if (!raw || typeof raw !== "object") return null;
-    const planId = typeof raw.planId === "string" ? raw.planId : "";
-    if (!planId || !plans.some((p) => p.id === planId)) return null;
+    const planId = typeof raw.planId === "string" ? raw.planId : null;
+    const standalone = raw.planId === null && Number.isInteger(raw.targetMin) && raw.targetMin >= 1 && raw.targetMin <= 180;
+    if (!standalone && (!planId || !plans.some((p) => p.id === planId))) return null;
     const accumulated = Number(raw.accumulated);
     const startedAt = Number(raw.startedAt);
     const running = !!raw.running;
     return {
       planId,
+      ...(standalone ? {targetMin:raw.targetMin} : {}),
+      who: ["poppy","tany"].includes(raw.who) ? raw.who : undefined,
       accumulated: Number.isFinite(accumulated) && accumulated > 0 ? Math.min(accumulated, 86400000) : 0,
       startedAt: running && Number.isFinite(startedAt) && startedAt > 0 ? startedAt : 0,
       running,
@@ -326,9 +340,9 @@
       schema: SCHEMA,
       view: "poppy",
       plannerDate: null,
-      plannerMode: "week",
+      plannerMode: null,
       plannerGoals: DEFAULT_PLANNER_GOALS.map((g) => Object.assign({}, g)),
-      plannerPrefs: { capacityMin: 480, energyAware: true },
+      plannerPrefs: sanitizePlannerPrefs(),
       plannerFocus: null,
       plannerStats: { durations: {} },
       checks: { events: {}, rituals: { poppy: {}, tany: {} } },
@@ -348,9 +362,12 @@
   }
 
   let state = makeDefaultState();
+  let littleHome, homeFrame;
   let openOverlay = null; // { el, type, restore }
   let toastTimer = 0;
   let activeUndo = null;
+  // Water keeps its own short undo history so the visible Undo button can step back past a mis-tap.
+  const waterUndoStacks = { poppy: [], tany: [] };
   let paletteItems = [];
   let paletteIndex = 0;
   // Ephemeral view state (not saved): expansion, inline editing, drag, menu, envelope, add forms.
@@ -405,6 +422,7 @@
       if (next !== storedState) localStorage.setItem(STORAGE_KEY, next);
       storedState = next;
       setStorageIssue("");
+      if (littleHome && !homeFrame) homeFrame = requestAnimationFrame(() => { homeFrame = 0; littleHome.render(); });
       return true;
     } catch {
       setStorageIssue("Changes are unsaved. Browser storage is unavailable or full. Export a backup before closing this tab.");
@@ -456,6 +474,7 @@
       if (PLAN_CATEGORIES.indexOf(e.category) >= 0) plan.category = e.category;
       if (PLAN_PRIORITIES.indexOf(e.priority) >= 0) plan.priority = e.priority;
       if (PLAN_ENERGIES.indexOf(e.energy) >= 0) plan.energy = e.energy;
+      if (e.fixed === true) plan.fixed = true;
       if (typeof e.notes === "string" && e.notes.trim()) plan.notes = e.notes.trim().slice(0, 600);
       if (Number.isInteger(e.reminder) && e.reminder >= -1 && e.reminder <= 240) plan.reminder = e.reminder;
       if (Number.isFinite(e.createdAt) && e.createdAt > 0) plan.createdAt = Math.round(e.createdAt);
@@ -542,7 +561,8 @@
   function sanitizeFinance(raw) {
     const out = makeFinance();
     if (!raw || typeof raw !== "object") return out;
-    if (FIN_CURRENCIES[raw.currency]) out.currency = raw.currency;
+    if (Object.hasOwn(FIN_CURRENCIES, raw.currency)) out.currency = raw.currency;
+    out.budgetCurrency = Object.hasOwn(FIN_CURRENCIES, raw.budgetCurrency) ? raw.budgetCurrency : out.currency;
     if (typeof raw.month === "string" && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(raw.month)) out.month = raw.month;
     const budget = Number(raw.budget);
     if (isFinite(budget) && budget > 0) out.budget = Math.min(Math.round(budget * 100) / 100, 1e12);
@@ -559,6 +579,7 @@
         id: e.id.slice(0, 60),
         title,
         amount: Math.min(Math.round(amount * 100) / 100, 1e12),
+        currency: Object.hasOwn(FIN_CURRENCIES, e.currency) ? e.currency : out.currency,
         type,
         category: cats.indexOf(e.category) >= 0 ? e.category : "Other",
         who: FIN_WHO[e.who] ? e.who : "us",
@@ -600,7 +621,7 @@
     const fromQuery = applyQuery && (q === "poppy" || q === "tany");
     if (fromQuery) s.view = q;
     s.plannerDate = validPlanDate(raw.plannerDate) ? raw.plannerDate : null;
-    s.plannerMode = raw.plannerMode === "month" ? "month" : "week";
+    s.plannerMode = ["day", "week", "month"].includes(raw.plannerMode) ? raw.plannerMode : null;
     s.plannerGoals = sanitizePlannerGoals(raw.plannerGoals);
     s.plannerPrefs = sanitizePlannerPrefs(raw.plannerPrefs);
     s.plannerStats = sanitizePlannerStats(raw.plannerStats);
@@ -615,6 +636,18 @@
       s.period = [...entries.values()];
     }
     s.bellRead = !!raw.bellRead;
+    const home = raw.littleHome;
+    if (home && typeof home === "object") {
+      const objects = (val) => Array.isArray(val) ? val.filter((item) => item && typeof item === "object") : [];
+      s.littleHome = {
+        people: Object.fromEntries(["poppy","tany"].flatMap((who) => home.people?.[who] && typeof home.people[who] === "object" ? [[who,home.people[who]]] : [])),
+        goals: objects(home.goals).filter((item) => ["goal","ritual","savings"].includes(item.type) && typeof item.id === "string" && typeof item.name === "string"),
+        jar: objects(home.jar).filter((item) => typeof item.id === "string" && typeof item.text === "string"),
+        memories: objects(home.memories).filter((item) => typeof item.id === "string" && typeof item.text === "string"),
+        focus: objects(home.focus).filter((item) => validPlanDate(item.date) && Number.isFinite(item.ms)),
+        anniversary: validPlanDate(home.anniversary) ? home.anniversary : ""
+      };
+    }
     if (typeof raw.photoAlbum === "string" && /^album[a-z0-9-]+$/.test(raw.photoAlbum)) s.photoAlbum = raw.photoAlbum;
     s.notifications = (Array.isArray(raw.notifications) ? raw.notifications : []).filter((entry) =>
       entry && typeof entry.id === "string" && ["poppy", "tany", "us"].includes(entry.owner) &&
@@ -725,16 +758,41 @@
     }, activeUndo ? 5600 : 2800);
   }
 
-  function undoLast() {
-    if (!activeUndo) return;
-    const fn = activeUndo;
+  function dismissToast() {
     activeUndo = null;
     clearTimeout(toastTimer);
     const el = $("#toast");
     if (el) el.classList.remove("is-on");
     const undo = $("#toastUndo");
     if (undo) undo.hidden = true;
+  }
+
+  function undoLast() {
+    const fn = activeUndo;
+    if (!fn) return;
+    dismissToast();
     fn();
+  }
+
+  function pushWaterUndo(fn) {
+    const stack = waterUndoStacks[state.view] || (waterUndoStacks[state.view] = []);
+    let used = false;
+    const entry = () => {
+      if (used) return;
+      used = true;
+      const i = stack.indexOf(entry);
+      if (i >= 0) stack.splice(i, 1);
+      fn();
+    };
+    stack.push(entry);
+    if (stack.length > 40) stack.shift();
+    return entry;
+  }
+
+  function undoWater() {
+    const stack = waterUndoStacks[state.view] || [];
+    const entry = stack[stack.length - 1];
+    if (entry) entry();
   }
 
   function burst(originEl, big) {
@@ -793,16 +851,75 @@
     requestAnimationFrame(positionNavIndicator);
   }
 
-  function restoreSnapshot(snap) {
-    snap.notifications = state.notifications;
-    rollDaily(snap);
-    state = snap;
-    resetSleepDraft(true);
-    editingId = null;
-    closeRowMenu(false);
-    persist();
-    renderAll(false);
-    toast("Put back the way it was.");
+  const sameSaveValue = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const saveObject = (value) => value && typeof value === "object" && !Array.isArray(value);
+  const undoConflict = Symbol("undo conflict");
+
+  function reverseSaveChange(before, after, current) {
+    if (sameSaveValue(before, after)) return current;
+    if (sameSaveValue(after, current)) return before;
+    if (sameSaveValue(before, current)) return current;
+    if ([before, after, current].every(saveObject)) {
+      const result = { ...current };
+      for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        const value = reverseSaveChange(before[key], after[key], current[key]);
+        if (value === undefined) delete result[key];
+        else Object.defineProperty(result, key, { value, enumerable: true, writable: true, configurable: true });
+      }
+      return result;
+    }
+    if ([before, after, current].every(Array.isArray)) {
+      // Merge unrelated records by identity. Lists without distinct identities are atomic.
+      const lists = [before, after, current];
+      const key = ["id", "date"].find((field) => lists.every((list) =>
+        list.every((record) => saveObject(record) && typeof record[field] === "string") &&
+        new Set(list.map((record) => record[field])).size === list.length));
+      if (key) {
+        const [oldRows, savedRows, liveRows] = lists.map((list) => new Map(list.map((record) => [record[key], record])));
+        const common = (a, b) => [...a.keys()].filter((id) => b.has(id));
+        if (!sameSaveValue(common(oldRows, savedRows), common(savedRows, oldRows))) throw undoConflict;
+        for (const id of new Set([...oldRows.keys(), ...savedRows.keys()])) {
+          const value = reverseSaveChange(oldRows.get(id), savedRows.get(id), liveRows.get(id));
+          if (value === undefined) liveRows.delete(id);
+          else liveRows.set(id, value);
+        }
+        const order = current.map((record) => record[key]).filter((id) => liveRows.has(id));
+        const oldOrder = [...oldRows.keys()];
+        oldOrder.forEach((id, index) => {
+          if (!liveRows.has(id) || order.includes(id)) return;
+          const next = oldOrder.slice(index + 1).find((other) => order.includes(other));
+          order.splice(next === undefined ? order.length : order.indexOf(next), 0, id);
+        });
+        return order.map((id) => liveRows.get(id));
+      }
+    }
+    throw undoConflict;
+  }
+
+  function undoSnapshot(before) {
+    const after = snapshotState();
+    // An undo acts on records, never on the current view, calendar selection or inbox.
+    const excluded = ["view", "plannerDate", "notifications"];
+    const changes = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter((key) => !excluded.includes(key) && !sameSaveValue(before[key], after[key]));
+    return () => {
+      let reverted;
+      try {
+        reverted = changes.map((key) => [key, reverseSaveChange(before[key], after[key], state[key])]);
+      } catch (error) {
+        if (error !== undoConflict) throw error;
+        toast("This item has changed since then. Your newer changes were kept.");
+        return;
+      }
+      for (const [key, value] of reverted) state[key] = value;
+      rollDaily(state);
+      resetSleepDraft(true);
+      editingId = null;
+      closeRowMenu(false);
+      persist();
+      renderAll(false);
+      toast("Change undone.");
+    };
   }
 
   function setView(view, opts) {
@@ -814,6 +931,9 @@
       if (sleepDirty) commitSleepAutosave(); else { clearTimeout(sleepSaveTimer); sleepSaveTimer = null; }
       if (sleepEditorDirty) commitEditorAutosave(); else { clearTimeout(sleepEditorTimer); sleepEditorTimer = null; }
       resetSleepDraft(false);
+      littleHome?.closeCareLog();
+      littleHome?.closeQuick();
+      dismissToast();
     }
     state.view = view;
     persist();
@@ -823,7 +943,7 @@
     if (changed) {
       moodTags = [];
       checkinTags = [];
-      for (const id of ["moodNote", "checkinNote", "waterInput", "proteinInput"]) if (document.getElementById(id)) document.getElementById(id).value = "";
+      for (const id of ["moodNote", "checkinNote", "waterInput", "proteinInput", "bpQuickInput"]) if (document.getElementById(id)) document.getElementById(id).value = "";
       if (currentPage() === "movement") movement?.enter();
       expanded.clear();
       editingId = null;
@@ -872,7 +992,6 @@
     $("#noteAvatar").alt = state.view === "poppy" ? "Tany" : "Poppy";
     const sealAvatar = $("#noteSealAvatar");
     if (sealAvatar) { sealAvatar.src = other.avatar; sealAvatar.alt = ""; }
-    $("#profileAvatar").src = p.avatar;
     syncTitle();
     renderRituals();
     renderWellness();
@@ -1042,13 +1161,15 @@
     WELL_BASICS.forEach((b) => { if (typeof w.basics[b.id] !== "boolean") w.basics[b.id] = false; });
     if (!w.logs || typeof w.logs !== "object") w.logs = {};
     Object.keys(base.logs).forEach((k) => { if (!Array.isArray(w.logs[k])) w.logs[k] = []; });
-    if (!w.nutrients || typeof w.nutrients !== "object") w.nutrients = { fibre: 0, calcium: 0 };
+    if (!w.nutrients || typeof w.nutrients !== "object") w.nutrients = { fibre: 0, calcium: 0, calories: 0 };
+    w.nutrients.calories = Math.max(0, Math.round(Number(w.nutrients.calories) || 0));
     if (!w.sleepSheet || typeof w.sleepSheet !== "object") {
       // A legacy sleep total (minutes) becomes a sheet with a plausible bedtime.
       const total = Math.min(WELL_LIMITS.sleep, Math.max(0, Math.round((Number(w.sleep) || 0) / 30) * 30));
       w.sleepSheet = { bed: 1380, wake: (1380 + total) % 1440, awake: 0, quality: 0, notes: "", date: LEGACY_DAY };
     }
-    if (["protein", "fibre", "calcium", "hydration"].indexOf(w.proteinMetric) < 0) w.proteinMetric = "protein";
+    if (["protein", "fibre", "calcium", "calories"].indexOf(w.nutritionView) < 0) w.nutritionView = "calories";
+    w.proteinMetric = w.nutritionView;
     if (!w.checkedBasics || typeof w.checkedBasics !== "object") w.checkedBasics = { date: planDateKey(), ids: {} };
     if (!w.checkedBasics.ids || typeof w.checkedBasics.ids !== "object") w.checkedBasics.ids = {};
     if (!w.customValues || typeof w.customValues !== "object") w.customValues = {};
@@ -1070,6 +1191,7 @@
     t.protein = clampNum(t.protein, 10, WELL_LIMITS.protein, 90);
     t.fibre = clampNum(t.fibre, 0, 200, 0);
     t.calcium = clampNum(t.calcium, 0, 6000, 0);
+    t.calories = clampNum(t.calories, 0, 20000, 2000);
     t.sleep = clampNum(t.sleep, 240, WELL_LIMITS.sleep, 480);
     t.move = clampNum(t.move, 5, WELL_LIMITS.move, 30);
     t.runKm = clampNum(t.runKm, 0.1, 200, 3);
@@ -1196,9 +1318,12 @@
       at: typeof e.at === "string" && /^\d{2}:\d{2}$/.test(e.at) ? e.at : "12:00",
       date: validPlanDate(e.date) ? e.date : LEGACY_DAY
     }));
-    out.logs.sleep = normalizeSleepLogs(out.logs.sleep);
-    out.logs.naps = normalizeNaps(out.logs.naps, out.logs.sleep);
-    out.nutrients = { fibre: clampNum(src.nutrients && src.nutrients.fibre, 0, 200, 0), calcium: clampNum(src.nutrients && src.nutrients.calcium, 0, 6000, 0) };
+    const legacyNaps = out.logs.sleep.filter((entry) => entry.nap).map((entry) => ({
+      ...entry, start: entry.bed, end: entry.wake
+    }));
+    out.logs.sleep = normalizeSleepLogs(out.logs.sleep.filter((entry) => !entry.nap));
+    out.logs.naps = normalizeNaps([...out.logs.naps, ...legacyNaps], out.logs.sleep);
+    out.nutrients = { fibre: clampNum(src.nutrients && src.nutrients.fibre, 0, 200, 0), calcium: clampNum(src.nutrients && src.nutrients.calcium, 0, 6000, 0), calories: clampNum(src.nutrients && src.nutrients.calories, 0, 20000, 0) };
     out.sleepSheet = Object.assign({}, out.sleepSheet, {
       bed: clampNum(src.sleepSheet.bed, 0, 1439, 1380),
       wake: clampNum(src.sleepSheet.wake, 0, 1439, 420),
@@ -1207,7 +1332,9 @@
       notes: typeof src.sleepSheet.notes === "string" ? src.sleepSheet.notes.slice(0, 140) : "",
       date: validPlanDate(src.sleepSheet.date) ? src.sleepSheet.date : planDateKey()
     });
-    out.proteinMetric = ["protein", "fibre", "calcium", "hydration"].indexOf(src.proteinMetric) >= 0 ? src.proteinMetric : "protein";
+    // Nutrition starts on Calories; older saves without a view migrate to it.
+    out.nutritionView = ["protein", "fibre", "calcium", "calories"].indexOf(src.nutritionView) >= 0 ? src.nutritionView : "calories";
+    out.proteinMetric = out.nutritionView;
     out.checkedBasics = { date: validPlanDate(src.checkedBasics?.date) ? src.checkedBasics.date : LEGACY_DAY, ids: Object.assign({}, src.checkedBasics?.ids) };
     out.day = validPlanDate(src.day) ? src.day : null;
     for (const history of ["basicsHistory", "customHistory"]) {
@@ -1238,13 +1365,13 @@
           }
         }
         const total = (kind, field) => w.logs[kind].reduce((sum, entry) => sum + (entry.date === today ? Math.max(0, Number(entry[field]) || 0) : 0), 0);
-        if (!w.day && (w.water || w.protein || w.sleep || w.nutrients.fibre || w.nutrients.calcium)) {
+        if (!w.day && (w.water || w.protein || w.sleep || w.nutrients.fibre || w.nutrients.calcium || w.nutrients.calories)) {
           w.legacyTotals ||= { water: w.water, protein: w.protein, sleep: w.sleep, ...w.nutrients };
         }
         w.water = Math.min(WELL_LIMITS.water, total("water", "ml"));
         w.protein = Math.min(WELL_LIMITS.protein, total("protein", "amount"));
-        w.nutrients = { fibre: total("fibre", "amount"), calcium: total("calcium", "amount") };
-        const sleep = w.logs.sleep.filter((entry) => entry.date === today).at(-1);
+        w.nutrients = { fibre: total("fibre", "amount"), calcium: total("calcium", "amount"), calories: Math.min(20000, total("calories", "amount")) };
+        const sleep = w.logs.sleep.filter((entry) => entry.date === today && !entry.nap).at(-1);
         w.sleep = Number(sleep?.actual) || 0;
         w.mood = Number(w.logs.mood.filter((entry) => entry.date === today).at(-1)?.mood) || 0;
         if (w.sleepSheet.date !== today) w.sleepSheet = { bed: 1380, wake: 420, awake: 0, quality: 0, notes: "", date: today };
@@ -1267,10 +1394,12 @@
     save.anchorDate = today;
   }
 
-  let renderedDay;
+  let renderedDay, lastHomeMinute;
   function updateClock() {
     const now = new Date();
     const today = planDateKey(now);
+    const minute = Math.floor(now.getTime() / 60000);
+    if (minute !== lastHomeMinute) { lastHomeMinute = minute; littleHome?.render(); }
     const previous = renderedDay;
     renderedDay = today;
     $(".topbar-day").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -1345,7 +1474,6 @@
     const p = persona();
     const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
     setText("#wellnessEyebrow", p.name + "’s body & being");
-    setText("#proteinTitle", p.name + "’s body");
     setText("#moodTitle", "How are you, " + p.name + "?");
     renderCustomTrackers(w);
     applyCareLayout(w, false);
@@ -1357,6 +1485,7 @@
     renderMove(w);
     renderBasics(w);
     renderCheckin(w);
+    window.carePolish?.render(w);
     bodyProgress?.render();
     renderShared(w);
     if (!$("#careModal").hidden) renderCareModal();
@@ -1397,8 +1526,8 @@
       const date = shiftPlanDate(today, i - 6);
       const day = new Date(date + "T12:00:00");
       const flow = byDate.get(date)?.flow;
-      const label = niceDate(date) + (flow ? " · " + flow : "");
-      return `<button type="button" data-period-date="${date}" class="${flow ? "is-logged" : ""}" aria-label="${esc(label)}"><small>${day.toLocaleDateString("en", { weekday: "short" })}</small><strong>${day.getDate()}</strong><span aria-hidden="true">${flow ? "●" : "·"}</span></button>`;
+      const label = niceDate(date) + (flow ? " · " + flow : " · No entry");
+      return `<button type="button" data-period-date="${date}" class="${flow ? "is-logged" : ""}" aria-label="${esc(label)}"${date === today ? ' aria-current="date"' : ''} title="${esc(label)}"><small>${day.toLocaleDateString("en", { weekday: "short" })}</small><strong>${day.getDate()}</strong><span aria-hidden="true"></span></button>`;
     }).join("");
     $("#periodCount").textContent = entries.length + (entries.length === 1 ? " entry" : " entries");
     $("#periodHistory").innerHTML = entries.length ? entries.map((entry) => `<li class="period-history-row"><span><strong>${esc(niceDate(entry.date))}</strong> · ${esc(entry.flow)}${entry.note ? `<small>${esc(entry.note)}</small>` : ""}</span><button class="btn btn-secondary btn-small" data-period-date="${entry.date}" aria-label="Edit entry for ${esc(niceDate(entry.date))}" type="button">Edit</button></li>`).join("") : "<li>No entries yet.</li>";
@@ -1414,6 +1543,16 @@
     $$(".well-card[data-well]", grid).forEach((c) => { cards[c.dataset.well] = c; });
     const customIds = cfg.custom.map((d) => "c:" + d.id);
     const ids = cfg.order.filter((id) => cards[id]);
+    grid.classList.toggle("care-grid-default", !customIds.length && !cfg.hidden.length &&
+      ids.every((id, index) => id === CARE_DEFAULT_ORDER[index] && (cfg.sizes[id] || CARE_DEFAULT_SIZES[id] || "normal") === (CARE_DEFAULT_SIZES[id] || "normal")));
+    if (grid.closest("#todayCareMirror")) {
+      const moodIndex = ids.indexOf("mood");
+      const weightIndex = ids.indexOf("weight");
+      if (moodIndex >= 0 && weightIndex >= 0) {
+        ids[moodIndex] = "weight";
+        ids[weightIndex] = "mood";
+      }
+    }
     // remove custom cards whose definition was deleted
     Object.keys(cards).forEach((id) => { if (id.indexOf("c:") === 0 && customIds.indexOf(id) < 0) cards[id].remove(); });
     const otherRects = flip ? {} : null;
@@ -1436,6 +1575,8 @@
       const ref = grid.children[idx] || null;
       if (ref !== card) grid.insertBefore(card, ref);
     });
+    const cycle = $("#periodCard");
+    if (cycle?.parentElement === grid) grid.appendChild(cycle);
     if (flip) {
       ids.forEach((id) => {
         const card = cards[id];
@@ -1458,6 +1599,44 @@
     const y = waterY(pct);
     liquid.style.transform = "translateY(" + y.toFixed(2) + "px)" + (sloshDeg ? " rotate(" + sloshDeg.toFixed(2) + "deg)" : "");
   }
+  function waterChipIcon(kind) {
+    const wrap = (inner) => '<svg viewBox="0 0 32 34" aria-hidden="true" focusable="false">' + inner + '</svg>';
+    const shadow = '<ellipse class="wc-shadow" cx="16" cy="30.6" rx="8.8" ry="1.8"/>';
+    const bubble = (cx, cy, r) => '<circle class="wc-bubble" cx="' + cx + '" cy="' + cy + '" r="' + r + '"/>';
+    if (kind === "sip") {
+      return wrap(shadow
+        + '<path class="wc-glass" d="M9.4 6h13.2l-1.8 20.4c-.16 1.65-1.25 2.5-2.9 2.5h-3.8c-1.65 0-2.74-.85-2.9-2.5z"/>'
+        + '<path class="wc-water" d="M10.6 14.8h10.8l-1.2 11.4c-.1 1.1-.85 1.75-1.95 1.75h-3.4c-1.1 0-1.85-.65-1.95-1.75z"/>'
+        + '<ellipse class="wc-surface" cx="16" cy="14.8" rx="5.4" ry="1.15"/>'
+        + '<path class="wc-shine" d="M12.2 9.2 11.5 19"/>'
+        + bubble(14, 21.2, .9) + bubble(18.4, 18.4, .65));
+    }
+    if (kind === "glass") {
+      return wrap(shadow
+        + '<path class="wc-glass" d="M8.4 5.4h15.2l-2 21.2c-.16 1.6-1.25 2.45-2.85 2.45h-5.5c-1.6 0-2.69-.85-2.85-2.45z"/>'
+        + '<path class="wc-water" d="M9.7 13.2h12.6l-1.5 13c-.1 1.05-.86 1.65-1.9 1.65h-5.8c-1.04 0-1.8-.6-1.9-1.65z"/>'
+        + '<ellipse class="wc-surface" cx="16" cy="13.2" rx="6.3" ry="1.3"/>'
+        + '<path class="wc-shine" d="M11.3 8.8 10.4 21"/>'
+        + bubble(13.4, 22.6, 1) + bubble(18.6, 18.9, .7) + bubble(15.5, 25.7, .6));
+    }
+    return wrap(shadow
+      + '<rect class="wc-cap" x="12.6" y="2.4" width="6.8" height="3.8" rx="1.3"/>'
+      + '<path class="wc-glass" d="M12.8 6.2h6.4c.55 1.5 2 2.15 2.7 3.75.42.96.64 1.93.64 3v12.1c0 1.95-1.4 3.2-3.35 3.2h-6.38c-1.95 0-3.35-1.25-3.35-3.2v-12.1c0-1.07.22-2.04.64-3 .7-1.6 2.15-2.25 2.7-3.75z"/>'
+      + '<path class="wc-water" d="M10.3 15.2h11.4v9.9c0 1.25-.95 2.05-2.2 2.05h-7c-1.25 0-2.2-.8-2.2-2.05z"/>'
+      + '<ellipse class="wc-surface" cx="16" cy="15.2" rx="5.7" ry="1.2"/>'
+      + '<rect class="wc-label" x="11.2" y="16.4" width="9.6" height="4.2" rx="1.1"/>'
+      + '<path class="wc-shine" d="M12.1 11.2 11.4 21"/>'
+      + bubble(14, 24, .9) + bubble(18.6, 21.4, .65));
+  }
+  function pulseWaterChip(amount) {
+    const button = document.querySelector('.well-water .water-chip[data-well-add="' + amount + '"]');
+    if (!button || prefersReduced()) return;
+    button.classList.remove("is-pouring");
+    void button.offsetWidth;
+    button.classList.add("is-pouring");
+    clearTimeout(button._pourTimer);
+    button._pourTimer = setTimeout(() => button.classList.remove("is-pouring"), 720);
+  }
   function renderWater(w) {
     const cfg = careCfg(w);
     const wGoal = cfg.targets.water;
@@ -1477,6 +1656,8 @@
     setText("#waterFoot", entries.length ? entries.length + (entries.length === 1 ? " entry" : " entries") + " today." : "No entries yet.");
     const reset = $("#waterReset");
     if (reset) reset.hidden = w.water <= 0;
+    const undoBtn = $("#waterUndo");
+    if (undoBtn) undoBtn.hidden = !(waterUndoStacks[state.view] || []).length;
     const glassBtn = $("#waterGlass");
     if (glassBtn) {
       glassBtn.dataset.wellAdd = String(cfg.glass);
@@ -1486,12 +1667,16 @@
     const quick = $(".well-water .well-quick");
     if (quick) {
       const amts = [];
-      const add = (n, label) => { if (amts.every((a) => a.n !== n)) amts.push({ n, label }); };
-      add(100, "+100 ml");
-      add(cfg.glass, "Glass +" + fmtInt(cfg.glass));
-      add(cfg.bottle, "Bottle +" + fmtInt(cfg.bottle));
-      add(500, "+500 ml");
-      quick.innerHTML = amts.map((a) => '<button class="chip-btn" type="button" data-well-add="' + a.n + '">' + esc(a.label) + "</button>").join("");
+      const add = (n, label, kind, aria) => { if (amts.every((a) => a.n !== n)) amts.push({ n, label, kind, aria }); };
+      add(100, "+100 ml", "sip", "Add 100 millilitres of water, a small sip");
+      add(cfg.glass, "Glass +" + fmtInt(cfg.glass), "glass", "Add a glass of water, " + fmtInt(cfg.glass) + " millilitres");
+      add(cfg.bottle, "Bottle +" + fmtInt(cfg.bottle), "bottle", "Add a bottle of water, " + fmtInt(cfg.bottle) + " millilitres");
+      add(500, "+500 ml", "bottle", "Add 500 millilitres of water");
+      quick.innerHTML = amts.map((a) => '<button class="chip-btn water-chip water-chip--' + a.kind + '" type="button" data-well-add="' + a.n + '" aria-label="' + esc(a.aria) + '" title="' + esc(a.aria) + '">'
+        + '<span class="water-chip-splash" aria-hidden="true"><i></i><i></i><i></i></span>'
+        + '<span class="water-chip-art" aria-hidden="true">' + waterChipIcon(a.kind) + '</span>'
+        + '<span class="water-chip-text">' + esc(a.label) + '</span>'
+        + '</button>').join("");
     }
     renderLog("#waterLog", "#waterLogCount", w.logs.water, (e) => (validPlanDate(e.date) ? esc(niceDate(e.date)) + " · " : "") + esc(e.at || "") + (e.src === "tap" ? " · tap" : ""), "ml");
   }
@@ -1530,6 +1715,7 @@
     const cfg = careCfg(w);
     const amt = Math.round(Number(amount) || 0);
     if (!amt) return;
+    const fromWaterChip = !!(originEl && originEl.classList && originEl.classList.contains("water-chip"));
     const prev = w.water;
     const next = Math.min(WELL_LIMITS.water, Math.max(0, prev + amt));
     if (next === prev) { toast("That’s plenty of water logged for today."); return; }
@@ -1537,10 +1723,11 @@
     const snap = snapshotState();
     w.water = next;
     w.logs.water.push({ id: uid("w"), kind: "water", ml: added, at: (opts && opts.at) || nowHM(), date: planDateKey(), src: (opts && opts.src) || "chip" });
+    const undo = pushWaterUndo(undoSnapshot(snap));
     persist();
     renderWellness();
     animateWaterPour(waterY(prev / cfg.targets.water));
-    const undo = () => restoreSnapshot(snap);
+    if (fromWaterChip) pulseWaterChip(amt);
     if (prev < cfg.targets.water && next >= cfg.targets.water) { burst(originEl || $("#waterGlass"), true); toast("Water goal reached: " + fmtInt(cfg.targets.water) + " ml.", undo); }
     else toast("Added " + fmtInt(added) + " ml of water.", undo);
   }
@@ -1551,9 +1738,10 @@
     const snap = snapshotState();
     const [e] = w.logs.water.splice(i, 1);
     if (e.date === planDateKey()) w.water = Math.max(0, w.water - (Number(e.ml) || 0));
+    const undo = pushWaterUndo(undoSnapshot(snap));
     persist();
     renderWellness();
-    toast("Removed " + fmtInt(e.ml) + " ml from today’s water.", () => restoreSnapshot(snap));
+    toast("Removed " + fmtInt(e.ml) + " ml from today’s water.", undo);
   }
 
   /* ---------- pointer tilt + sloshing for the glass ---------- */
@@ -1594,20 +1782,20 @@
   /* ---------- Protein / nutrient body ---------- */
   const NUTRIENTS = {
     protein: { label: "Protein", unit: "g", step: 20 },
+    calories: { label: "Calories", unit: "kcal", step: 100 },
     fibre: { label: "Fibre", unit: "g", step: 5 },
-    calcium: { label: "Calcium", unit: "mg", step: 100 },
-    hydration: { label: "Hydration", unit: "ml", step: 250 }
+    calcium: { label: "Calcium", unit: "mg", step: 100 }
   };
   function proteinMetric(w) {
-    const m = w.proteinMetric;
+    const m = w.nutritionView || w.proteinMetric || "calories";
     const cfg = careCfg(w);
-    if (m === "fibre" && cfg.targets.fibre <= 0) return "protein";
-    if (m === "calcium" && cfg.targets.calcium <= 0) return "protein";
-    return NUTRIENTS[m] ? m : "protein";
+    if (m === "fibre" && cfg.targets.fibre <= 0) return cfg.targets.calories > 0 ? "calories" : "protein";
+    if (m === "calcium" && cfg.targets.calcium <= 0) return cfg.targets.calories > 0 ? "calories" : "protein";
+    if (m === "calories" && cfg.targets.calories <= 0) return "protein";
+    return NUTRIENTS[m] ? m : "calories";
   }
   function nutrientStats(w, metric) {
     const cfg = careCfg(w);
-    if (metric === "hydration") return { value: w.water, target: cfg.targets.water, unit: "ml", label: "Hydration" };
     if (metric === "protein") return { value: w.protein, target: cfg.targets.protein, unit: "g", label: "Protein" };
     return { value: w.nutrients[metric] || 0, target: cfg.targets[metric] || 0, unit: NUTRIENTS[metric].unit, label: NUTRIENTS[metric].label };
   }
@@ -1627,6 +1815,7 @@
     const raw = st.target > 0 ? st.value / st.target : 0;
     const pct = Math.min(1, Math.max(0, raw));
     const card = $(".well-protein");
+    const compactPlate = !!(card && card.closest("#todayCareMirror"));
     if (card) { card.dataset.metric = metric; card.classList.toggle("is-target", st.target > 0 && st.value >= st.target); }
     const art = BODY_ART[state.view];
     $$(".well-protein .body-art").forEach((img) => { if (img.getAttribute("src") !== art) img.setAttribute("src", art); });
@@ -1638,7 +1827,8 @@
       fig.setAttribute("aria-label", p.name + "’s body showing " + st.label + " progress: " + fmtInt(st.value) + " of " + fmtInt(st.target) + " " + st.unit + " — " + Math.round(raw * 100) + "% full.");
     }
     const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
-    setText("#proteinEyebrow", st.label);
+    setText("#proteinEyebrow", p.name + "’s plate");
+    setText("#proteinTitle", compactPlate ? p.name + "’s plate" : metric === "calories" ? "Calories" : st.label);
     setText("#proteinValue", fmtInt(st.value));
     setText("#proteinGoalLabel", "/ " + fmtInt(st.target) + " " + st.unit);
     setText("#proteinPct", Math.round(raw * 100) + "%");
@@ -1646,54 +1836,53 @@
     setText("#proteinUnit", st.unit);
     $$("#proteinMetrics [data-protein-metric]").forEach((btn) => {
       const m = btn.dataset.proteinMetric;
-      const configured = m === "hydration" || m === "protein" || (m === "fibre" && cfg.targets.fibre > 0) || (m === "calcium" && cfg.targets.calcium > 0);
+      const configured = m === "protein" || (m === "calories" && cfg.targets.calories > 0) || (m === "fibre" && cfg.targets.fibre > 0) || (m === "calcium" && cfg.targets.calcium > 0);
       btn.hidden = !configured;
       const on = m === metric;
       btn.classList.toggle("is-on", on);
       btn.setAttribute("aria-selected", on ? "true" : "false");
     });
-    const chips = { protein: [[20, "Snack +20 g"], [30, "Meal +30 g"]], fibre: [[5, "+5 g"], [10, "+10 g"]], calcium: [[100, "+100 mg"], [250, "+250 mg"]], hydration: [[250, "Glass +250 ml"], [500, "Bottle +500 ml"]] };
+    const chips = { protein: [[20, "Snack +20 g"], [30, "Meal +30 g"]], calories: [[100, "Snack +100 kcal"], [300, "Meal +300 kcal"]], fibre: [[5, "+5 g"], [10, "+10 g"]], calcium: [[100, "+100 mg"], [250, "+250 mg"]] };
     const quick = $("#proteinQuick");
     if (quick) quick.innerHTML = chips[metric].map((c) => '<button class="chip-btn" type="button" data-well-add="' + c[0] + '">' + esc(c[1]) + "</button>").join("");
     const input = $("#proteinInput");
-    if (input) { input.placeholder = "Enter " + st.unit; input.max = metric === "hydration" ? "3000" : (metric === "calcium" ? "3000" : "300"); input.step = metric === "calcium" ? "50" : "1"; }
+    if (input) { input.placeholder = "Enter " + st.unit; input.max = metric === "calories" ? "2000" : (metric === "calcium" ? "3000" : "300"); input.step = metric === "calcium" ? "50" : (metric === "calories" ? "10" : "1"); }
     let status;
     if (st.value <= 0) status = "";
     else if (st.target > 0 && st.value >= st.target) status = "Target met.";
     else if (st.target > 0) status = fmtInt(st.target - st.value) + " " + st.unit + " to go.";
     else status = fmtInt(st.value) + " " + st.unit + " logged.";
     setText("#proteinStatus", status);
-    const entries = metric === "hydration" ? w.logs.water.filter((entry) => entry.date === planDateKey()).map((e) => Object.assign({ kind: "water", ml: e.ml, unitText: fmtInt(e.ml) + " ml" }, e)) : (w.logs[metric] || []).map((e) => Object.assign({ unitText: fmtInt(e.amount || 0) + " " + st.unit }, e));
+    const entries = (w.logs[metric] || []).map((e) => Object.assign({ unitText: fmtInt(e.amount || 0) + " " + st.unit }, e));
     setText("#proteinFoot", entries.length ? entries.length + (entries.length === 1 ? " entry" : " entries") + " today." : "No entries yet.");
     const reset = $("#proteinReset");
-    if (reset) reset.hidden = !(metric !== "hydration" && st.value > 0) && !(metric === "hydration" ? w.logs.water.length : w.logs[metric].length);
-    renderLog("#proteinLog", "#proteinLogCount", entries, (e) => st.label + " · " + esc(e.unitText) + " · " + esc(e.at || ""), st.unit);
+    if (reset) reset.hidden = !(st.value > 0) && !(w.logs[metric] || []).length;
+    renderLog("#proteinLog", "#proteinLogCount", entries, (e) => st.label + " · " + esc(e.unitText) + (e.meal ? " · " + esc(e.meal) : "") + " · " + esc(e.at || ""), st.unit);
   }
-  function logProteinActive(amount, originEl) {
+  function logProteinActive(amount, originEl, selectedMetric, meal) {
     const w = wellState();
     const cfg = careCfg(w);
-    const metric = proteinMetric(w);
+    const metric = selectedMetric || proteinMetric(w);
     const st = nutrientStats(w, metric);
     const amt = Math.round(Number(amount) || 0);
     if (!amt || amt < 0) return;
-    if (metric === "hydration") { logWater(amt, originEl, { src: "figure" }); return; }
-    const limits = { protein: WELL_LIMITS.protein, fibre: 200, calcium: 6000 };
+    const limits = { protein: WELL_LIMITS.protein, fibre: 200, calcium: 6000, calories: 20000 };
     const prev = st.value;
     const next = Math.min(limits[metric], prev + amt);
     if (next === prev) { toast("That’s plenty of " + st.label.toLowerCase() + " logged for today."); return; }
     const added = next - prev;
     const snap = snapshotState();
     if (metric === "protein") w.protein = next; else w.nutrients[metric] = next;
-    w.logs[metric].push({ id: uid("n"), kind: metric, amount: added, at: nowHM(), date: planDateKey() });
+    w.logs[metric].push({ id: uid("n"), kind: metric, amount: added, at: nowHM(), date: planDateKey(), ...(meal ? {meal:cleanText(meal,100)} : {}) });
     persist();
     renderWellness();
-    const undo = () => restoreSnapshot(snap);
+    const undo = undoSnapshot(snap);
     if (prev < st.target && next >= st.target) { burst(originEl || $("#proteinBody"), true); toast(st.label + " target met — " + fmtInt(st.target) + " " + st.unit + " logged.", undo); }
-    else toast("Added " + fmtInt(added) + " " + st.unit + " of " + st.label.toLowerCase() + ".", undo);
+    else toast(metric === "calories" ? "Added " + fmtInt(added) + " kcal." : "Added " + fmtInt(added) + " " + st.unit + " of " + st.label.toLowerCase() + ".", undo);
   }
   function deleteNutrientLog(metric, id) {
     const w = wellState();
-    if (metric === "hydration" || metric === "water") { deleteWaterLog(id); return; }
+    if (metric === "water") { deleteWaterLog(id); return; }
     const arr = w.logs[metric];
     if (!arr) return;
     const i = arr.findIndex((e) => e.id === id);
@@ -1705,13 +1894,14 @@
     }
     persist();
     renderWellness();
-    toast("Removed " + fmtInt(e.amount) + " " + (NUTRIENTS[metric] ? NUTRIENTS[metric].unit : "") + " of " + (NUTRIENTS[metric] ? NUTRIENTS[metric].label.toLowerCase() : metric) + ".", () => restoreSnapshot(snap));
+    toast("Removed " + fmtInt(e.amount) + " " + (NUTRIENTS[metric] ? NUTRIENTS[metric].unit : "") + (metric === "calories" ? "." : " of " + (NUTRIENTS[metric] ? NUTRIENTS[metric].label.toLowerCase() : metric) + "."), undoSnapshot(snap));
   }
   function setProteinMetric(metric) {
     const w = wellState();
     const cfg = careCfg(w);
     if (!NUTRIENTS[metric]) return;
-    if ((metric === "fibre" && cfg.targets.fibre <= 0) || (metric === "calcium" && cfg.targets.calcium <= 0)) { toast("Set a daily target first to show this nutrient."); return; }
+    if ((metric === "fibre" && cfg.targets.fibre <= 0) || (metric === "calcium" && cfg.targets.calcium <= 0) || (metric === "calories" && cfg.targets.calories <= 0)) { toast("Set a daily target first to show this nutrient."); return; }
+    w.nutritionView = metric;
     w.proteinMetric = metric;
     persist();
     renderWellness();
@@ -1817,7 +2007,7 @@
     const entry = upsertSleepRecord(w, { date: today, bed: s.bed, wake: s.wake, awake: s.awake, quality: s.quality, notes: s.notes });
     persist();
     renderWellness();
-    const undo = () => restoreSnapshot(snap);
+    const undo = undoSnapshot(snap);
     if (entry.actual >= target) {
       if (!wasMet) burst($("#sleepClock"), true);
       toast("Sleep logged: " + fmtSleep(entry.actual) + " — target met.", undo);
@@ -1838,7 +2028,7 @@
     resetSleepDraft(false);
     persist();
     renderWellness();
-    const undo = () => restoreSnapshot(snap);
+    const undo = undoSnapshot(snap);
     if (entry.actual >= target) {
       if (!wasMet) burst(originEl || $("#sleepClock"), true);
       toast("Sleep logged: " + fmtSleep(entry.actual) + " — target met.", undo);
@@ -1847,12 +2037,28 @@
     }
   }
 
+  function saveQuickSleep(bed, wake, nap) {
+    const date = planDateKey();
+    if (nap) {
+      const { error } = addNap({ date, start: bed, end: wake });
+      return error || storageIssue || "Nap saved.";
+    }
+    const issue = sleepIssueFor(bed, wake, 0);
+    if (issue) return issue;
+    const snap = snapshotState();
+    wellState().sleepSheet = { ...wellState().sleepSheet, date, bed, wake, awake: 0 };
+    sleepEntryIssue = "";
+    queueSleepSave(snap, 0);
+    return storageIssue || "Sleep saved.";
+  }
+
   function buildSleepTicks() {
     const g = $("#sleepTicks");
     if (!g || g.childElementCount) return;
-    g.innerHTML = Array.from({ length: 24 }, (_, hour) => {
-      const major = hour % 6 === 0;
-      return '<line class="' + (major ? "dial-tick-major" : "") + '" x1="50" x2="50" y1="13" y2="' + (major ? 18 : 15) + '" transform="rotate(' + (hour * 15) + ' 50 50)"/>';
+    g.innerHTML = Array.from({ length: 48 }, (_, tick) => {
+      const type = tick % 12 === 0 ? "dial-tick-major" : tick % 2 === 0 ? "dial-tick-hour" : "dial-tick-half";
+      const end = tick % 12 === 0 ? 18 : tick % 2 === 0 ? 16 : 14.8;
+      return '<line class="' + type + '" x1="50" x2="50" y1="13" y2="' + end + '" transform="rotate(' + (tick * 7.5) + ' 50 50)"/>';
     }).join("");
   }
   function placeSleepHandles(w) {
@@ -1918,12 +2124,17 @@
     const issue = sleepEntryIssue || sleepIssueFor(s.bed, s.wake, s.awake);
     placeSleepHandles(w);
     const clock = $("#sleepClock");
-    if (clock) clock.setAttribute("aria-label", "Sleep clock: bed at " + fmtClock(s.bed) + ", wake at " + fmtClock(s.wake) + (w.sleep > 0 ? ", " + fmtSleep(w.sleep) + " logged" : "") + ". Drag a handle or use the arrow keys.");
+    if (clock) clock.setAttribute("aria-label", "Sleep clock: bed at " + fmtClock(s.bed) + ", wake at " + fmtClock(s.wake) + (w.sleep > 0 ? ", " + fmtSleep(w.sleep) + " logged" : "") + ". Choose Bed or Wake, then tap the dial, drag the hand or use the arrow keys.");
+    setText("#sleepBedTime", fmtClock(s.bed).padStart(8, "0").toUpperCase());
+    setText("#sleepWakeTime", fmtClock(s.wake).padStart(8, "0").toUpperCase());
     const inputBed = $("#sleepBedInput"), inputWake = $("#sleepWakeInput");
     if (inputBed && document.activeElement !== inputBed) inputBed.value = minsToTime(s.bed);
     if (inputWake && document.activeElement !== inputWake) inputWake.value = minsToTime(s.wake);
     setText("#sleepValue", actual > WELL_LIMITS.sleep ? "—" : fmtSleep(actual));
     setText("#sleepGoalSmall", "of " + (target / 60) + " h");
+    const savedNight = w.logs.sleep.find((entry) => entry.date === s.date && !entry.nap);
+    const matchesSaved = savedNight && savedNight.bed === s.bed && savedNight.wake === s.wake && savedNight.actual === actual;
+    setText("#sleepPreviewLabel", matchesSaved ? "Sleep logged" : "Duration preview");
     let hint = fmtClock(s.bed) + " → " + fmtClock(s.wake) + (awake ? " · " + awake + " min awake" : "");
     if (sleepEntryIssue) hint = sleepEntryIssue;
     else if (!span) hint = "Choose different bed and wake times.";
@@ -1983,7 +2194,7 @@
     }
     persist();
     renderWellness();
-    toast("Removed that sleep record.", () => restoreSnapshot(snap));
+    toast("Removed that sleep record.", undoSnapshot(snap));
   }
 
   function napConflictReason(w, candidate) {
@@ -2000,29 +2211,24 @@
     }
     return "";
   }
-  function addNap(data, errorEl) {
-    const showError = (message) => {
-      if (errorEl) { errorEl.textContent = message; errorEl.hidden = !message; }
-      return null;
-    };
+  function addNap(data) {
     const w = wellState();
-    if (!validPlanDate(data.date) || data.date > planDateKey()) return showError("Choose today or a past date for a nap.");
-    if (data.start === null || data.end === null) return showError("Choose a start and end time for the nap.");
-    if (data.end <= data.start) return showError("A nap has to end after it starts.");
+    if (!validPlanDate(data.date) || data.date > planDateKey()) return { error: "Choose today or a past date for a nap." };
+    if (!Number.isInteger(data.start) || !Number.isInteger(data.end)) return { error: "Choose a start and end time for the nap." };
+    if (data.end <= data.start) return { error: "A nap has to end after it starts." };
     const minutes = data.end - data.start;
-    if (minutes > WELL_LIMITS.nap) return showError("A nap can be up to 4 hours. Log longer sleep as a night instead.");
+    if (minutes > WELL_LIMITS.nap) return { error: "A nap can be up to 4 hours. Log longer sleep as a night instead." };
     const candidate = { id: "", kind: "nap", date: data.date, start: data.start, end: data.end, minutes };
     const conflict = napConflictReason(w, candidate);
-    if (conflict) return showError(conflict);
+    if (conflict) return { error: conflict };
     const snap = snapshotState();
     const entry = { id: uid("nap"), kind: "nap", date: data.date, start: data.start, end: data.end, minutes, at: nowHM() };
     w.logs.naps.push(entry);
     w.logs.naps.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
     persist();
     renderWellness();
-    showError("");
-    toast("Nap added: " + fmtClock(entry.start) + " → " + fmtClock(entry.end) + " (" + napDurationText(minutes) + ").", () => restoreSnapshot(snap));
-    return entry;
+    toast("Nap added: " + fmtClock(entry.start) + " → " + fmtClock(entry.end) + " (" + napDurationText(minutes) + ").", undoSnapshot(snap));
+    return { entry, error: "" };
   }
   function deleteNap(id) {
     const w = wellState();
@@ -2032,7 +2238,7 @@
     w.logs.naps.splice(i, 1);
     persist();
     renderWellness();
-    toast("Nap removed.", () => restoreSnapshot(snap));
+    toast("Nap removed.", undoSnapshot(snap));
   }
 
   /* ---------- Dedicated sleep page ---------- */
@@ -2123,7 +2329,7 @@
     const del = $("#sleepPageDelete");
     if (del) del.hidden = false;
     setEditorStatus("Saved", "saved");
-    const undo = () => restoreSnapshot(snap);
+    const undo = undoSnapshot(snap);
     if (date === today && entry.actual >= target) {
       if (!wasMet) burst($("#sleepChart"), true);
       toast("Sleep logged: " + fmtSleep(entry.actual) + " — target met.", undo);
@@ -2258,8 +2464,11 @@
     else meta.textContent = napDurationText(minutes);
   }
   function clearNapPageError() {
-    const err = $("#sleepNapError");
-    if (err) { err.hidden = true; err.textContent = ""; }
+    setNapError("#sleepNapError", "");
+  }
+  function setNapError(selector, message) {
+    const el = $(selector);
+    if (el) { el.hidden = !message; el.textContent = message; }
   }
   function submitSleepNap() {
     const data = {
@@ -2267,8 +2476,8 @@
       start: timeToMins($("#sleepNapStart")?.value),
       end: timeToMins($("#sleepNapEnd")?.value)
     };
-    const entry = addNap(data, $("#sleepNapError"));
-    if (entry) clearNapPageError();
+    const { entry, error } = addNap(data);
+    setNapError("#sleepNapError", error);
     return entry;
   }
   function onDashboardSleepTime(which, value, immediate) {
@@ -2353,7 +2562,7 @@
     w.mood = v;
     persist();
     renderWellness();
-    toast("Mood set to " + MOOD_LABELS[v] + ".", () => restoreSnapshot(snap));
+    toast("Mood set to " + MOOD_LABELS[v] + ".", undoSnapshot(snap));
   }
   function toggleMoodTag(tag) {
     const i = moodTags.indexOf(tag);
@@ -2372,7 +2581,7 @@
     moodTags = [];
     if (noteEl) noteEl.value = "";
     renderWellness();
-    toast("Mood check-in saved: " + MOOD_LABELS[w.mood] + ".", () => restoreSnapshot(snap));
+    toast("Mood check-in saved: " + MOOD_LABELS[w.mood] + ".", undoSnapshot(snap));
   }
   function deleteMoodLog(id) {
     const w = wellState();
@@ -2383,7 +2592,7 @@
     w.mood = Number(w.logs.mood.filter((entry) => entry.date === planDateKey()).at(-1)?.mood) || 0;
     persist();
     renderWellness();
-    toast("Removed that mood check-in.", () => restoreSnapshot(snap));
+    toast("Removed that mood check-in.", undoSnapshot(snap));
   }
 
   /* Movement uses the same activity log as the linked Daily basics and care sharing. */
@@ -2396,6 +2605,13 @@
   function renderMove(w) { movement?.render(w); }
 
   /* ---------- Daily basics ---------- */
+  const BASIC_ART = {
+    vitamins: { icon: "i-pill", file: "basics-vitamins.webp" },
+    meds: { icon: "i-heart", file: "basics-medicine.webp" },
+    daylight: { icon: "i-sun", file: "basics-daylight.webp" },
+    stretch: { icon: "i-activity", file: "basics-stretch.webp" }
+  };
+
   function renderBasics(w) {
     const list = todayBasics(w);
     const cfg = careCfg(w);
@@ -2404,7 +2620,11 @@
       host.innerHTML = list.map((b) => {
         const done = basicDone(w, b);
         const linked = b.link ? '<span class="basic-link" title="Follows your ' + esc(LINK_LABELS[b.link]) + ' tracker automatically">auto</span>' : "";
-        return '<button class="basic-btn' + (done ? " is-done" : "") + (b.link ? " is-linked" : "") + '" type="button" data-well-basic="' + esc(b.id) + '" aria-pressed="' + (done ? "true" : "false") + '"' + (b.link ? ' aria-describedby="basicsFoot"' : "") + '><svg class="ico" aria-hidden="true"><use href="#' + esc(b.icon || "i-sparkles") + '"></use></svg><span>' + esc(b.label) + "</span>" + linked + '<span class="basic-tick" aria-hidden="true"><svg class="ico"><use href="#i-check"></use></svg></span></button>';
+        const art = BASIC_ART[b.id];
+        const icon = art && art.icon === b.icon
+          ? '<img class="basic-art" src="public/art/' + art.file + '" width="112" height="112" alt="" draggable="false">'
+          : '<svg class="ico" aria-hidden="true"><use href="#' + esc(b.icon || "i-sparkles") + '"></use></svg>';
+        return '<button class="basic-btn' + (done ? " is-done" : "") + (b.link ? " is-linked" : "") + '" type="button" data-well-basic="' + esc(b.id) + '" aria-pressed="' + (done ? "true" : "false") + '"' + (b.link ? ' aria-describedby="basicsFoot"' : "") + '>' + icon + '<span>' + esc(b.label) + "</span>" + linked + '<span class="basic-tick" aria-hidden="true"><svg class="ico"><use href="#i-check"></use></svg></span></button>';
       }).join("");
     }
     const done = list.filter((b) => basicDone(w, b)).length;
@@ -2424,7 +2644,7 @@
     w.checkedBasics.ids[id] = next;
     persist();
     renderWellness();
-    const undone = undo => restoreSnapshot(snap);
+    const undone = undoSnapshot(snap);
     const active = todayBasics(w);
     const allDone = active.length && active.every((b) => basicDone(w, b));
     if (next && allDone) { burst($('.basic-btn[data-well-basic="' + cssEscape(id) + '"]'), true); toast("All basics ticked.", undone); }
@@ -2485,7 +2705,7 @@
     checkinTags = [];
     if (noteEl) noteEl.value = "";
     renderWellness();
-    toast("Check-in saved. " + checkinResponse(s, c), () => restoreSnapshot(snap));
+    toast("Check-in saved. " + checkinResponse(s, c), undoSnapshot(snap));
   }
   function deleteCheckinLog(id) {
     const w = wellState();
@@ -2495,7 +2715,7 @@
     w.logs.checkin.splice(i, 1);
     persist();
     renderWellness();
-    toast("Removed that check-in.", () => restoreSnapshot(snap));
+    toast("Removed that check-in.", undoSnapshot(snap));
   }
 
   let bodyProgress;
@@ -2580,7 +2800,7 @@
     w.customValues[id] = nextValue;
     persist();
     renderWellness();
-    if (opts && opts.toast) toast(opts.toast, snap ? () => restoreSnapshot(snap) : null);
+    if (opts && opts.toast) toast(opts.toast, snap ? undoSnapshot(snap) : null);
   }
   function customAdd(id, amount) {
     const w = wellState();
@@ -2595,8 +2815,8 @@
     persist();
     renderWellness();
     const nowDone = def.target > 0 && next >= def.target;
-    if (nowDone && !was) { burst($('.well-custom[data-well="c:' + cssEscape(id) + '"]'), true); toast("“" + def.title + "” target met.", () => restoreSnapshot(snap)); }
-    else toast("“" + def.title + "” updated: " + customSummary(w, def) + ".", () => restoreSnapshot(snap));
+    if (nowDone && !was) { burst($('.well-custom[data-well="c:' + cssEscape(id) + '"]'), true); toast("“" + def.title + "” target met.", undoSnapshot(snap)); }
+    else toast("“" + def.title + "” updated: " + customSummary(w, def) + ".", undoSnapshot(snap));
   }
   function resetCustom(id) {
     const w = wellState();
@@ -2606,7 +2826,7 @@
     w.customValues[id] = customDefault(def);
     persist();
     renderWellness();
-    toast("“" + def.title + "” reset.", () => restoreSnapshot(snap));
+    toast("“" + def.title + "” reset.", undoSnapshot(snap));
   }
 
   /* ---------- sharing strip (explicit, opt-in only) ---------- */
@@ -2695,6 +2915,7 @@
         ["glass", "Glass size (tap on the glass)", "ml", cfg.glass, 50, 1500, 10],
         ["bottle", "Bottle size", "ml", cfg.bottle, 100, 2500, 50],
         ["protein", "Protein target", "g", cfg.targets.protein, 10, 400, 5],
+        ["calories", "Calories target (0 hides the tab)", "kcal", cfg.targets.calories, 0, 20000, 50],
         ["fibre", "Fibre target (0 hides the tab)", "g", cfg.targets.fibre, 0, 200, 1],
         ["calcium", "Calcium target (0 hides the tab)", "mg", cfg.targets.calcium, 0, 6000, 50],
         ["sleepH", "Sleep target", "h", Math.round((cfg.targets.sleep / 60) * 10) / 10, 4, 14, 0.5],
@@ -2753,7 +2974,7 @@
     const cfg = careCfg(w);
     const n = Number(raw);
     if (!Number.isFinite(n)) { renderCareModal(); return; }
-    const ranges = { water: [250, WELL_LIMITS.water], glass: [50, 1500], bottle: [100, 2500], protein: [10, WELL_LIMITS.protein], fibre: [0, 200], calcium: [0, 6000], sleepH: [4, 14], runKm: [0.1, 200] };
+    const ranges = { water: [250, WELL_LIMITS.water], glass: [50, 1500], bottle: [100, 2500], protein: [10, WELL_LIMITS.protein], calories: [0, 20000], fibre: [0, 200], calcium: [0, 6000], sleepH: [4, 14], runKm: [0.1, 200] };
     const r = ranges[key];
     if (!r) return;
     const v = Math.min(r[1], Math.max(r[0], n));
@@ -2761,12 +2982,18 @@
     else if (key === "glass") cfg.glass = Math.round(v);
     else if (key === "bottle") cfg.bottle = Math.round(v);
     else if (key === "protein") cfg.targets.protein = Math.round(v);
+    else if (key === "calories") cfg.targets.calories = Math.round(v);
     else if (key === "fibre") cfg.targets.fibre = Math.round(v);
     else if (key === "calcium") cfg.targets.calcium = Math.round(v);
     else if (key === "sleepH") cfg.targets.sleep = Math.round(v * 60);
     else if (key === "runKm") cfg.targets.runKm = Math.round(v * 100) / 100;
-    // turning a nutrient's target off falls back to protein
-    if ((w.proteinMetric === "fibre" && cfg.targets.fibre <= 0) || (w.proteinMetric === "calcium" && cfg.targets.calcium <= 0)) w.proteinMetric = "protein";
+    // Turning a nutrient's target off falls back to the next available view (Calories, then Protein).
+    const view = w.nutritionView || w.proteinMetric || "calories";
+    if ((view === "fibre" && cfg.targets.fibre <= 0) || (view === "calcium" && cfg.targets.calcium <= 0) || (view === "calories" && cfg.targets.calories <= 0)) {
+      const fallback = view === "calories" ? "protein" : (cfg.targets.calories > 0 ? "calories" : "protein");
+      w.nutritionView = fallback;
+      w.proteinMetric = fallback;
+    }
     persist();
     renderWellness();
   }
@@ -2777,13 +3004,14 @@
     cfg.order = CARE_DEFAULT_ORDER.concat(cfg.custom.map((d) => "c:" + d.id));
     cfg.hidden = [];
     cfg.sizes = { ...CARE_DEFAULT_SIZES };
-    cfg.targets = { water: 2000, protein: 90, fibre: 0, calcium: 0, sleep: 480, move: 30, runKm: 3 };
+    cfg.targets = { water: 2000, protein: 90, fibre: 0, calcium: 0, calories: 2000, sleep: 480, move: 30, runKm: 3 };
     cfg.glass = 250;
     cfg.bottle = 500;
-    w.proteinMetric = "protein";
+    w.nutritionView = "calories";
+    w.proteinMetric = "calories";
     persist();
     renderWellness();
-    toast("Defaults restored. Logs and custom trackers are untouched.", () => restoreSnapshot(snap));
+    toast("Defaults restored. Logs and custom trackers are untouched.", undoSnapshot(snap));
   }
   function careAddCustomTracker() {
     const w = wellState();
@@ -2824,7 +3052,7 @@
     delete w.customValues[id];
     persist();
     renderWellness();
-    toast("“" + def.title + "” removed.", () => restoreSnapshot(snap));
+    toast("“" + def.title + "” removed.", undoSnapshot(snap));
   }
 
   /* ---------- drag to rearrange on the real dashboard ---------- */
@@ -2932,6 +3160,29 @@
 
   /* ---------- sleep + water pointer interactions ---------- */
   let sleepDrag = null;
+  let sleepClockFeedback;
+  function selectSleepHand(clock, which) {
+    clock.dataset.activeHand = which;
+    $$("[data-sleep-select]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.sleepSelect === which));
+    });
+    $$('[data-sleep-handle]', clock).forEach((hand) => {
+      hand.classList.toggle("is-selected", hand.dataset.sleepHandle === which);
+    });
+  }
+  function playSleepClockFeedback(clock) {
+    const dial = $(".sleep-dial", clock);
+    if (!dial?.animate) return;
+    sleepClockFeedback?.cancel();
+    const light = { filter: "brightness(1.12) drop-shadow(0 0 3px var(--accent-soft))" };
+    const frames = prefersReduced()
+      ? [{ filter: "none" }, light, { filter: "none" }]
+      : [{ transform: "none", filter: "none" },
+        { transform: "rotate(-4deg) scale(.98)", ...light },
+        { transform: "rotate(2deg)", filter: "none" },
+        { transform: "none", filter: "none" }];
+    sleepClockFeedback = dial.animate(frames, { duration: 360, easing: "ease-out", id: "sleep-clock-feedback" });
+  }
   function dialTimeFromEvent(clock, e) {
     const r = clock.getBoundingClientRect();
     const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
@@ -2941,11 +3192,12 @@
   }
   function onSleepPointerDown(e) {
     const clock = e.target instanceof Element ? e.target.closest("#sleepClock") : null;
-    if (!clock || (e.button !== undefined && e.button > 0)) return;
+    if (!clock || sleepDrag || e.target.closest(".sleep-clock-touch") || e.button > 0) return;
+    sleepClockFeedback?.cancel();
     const handleEl = e.target instanceof Element ? e.target.closest("[data-sleep-handle]") : null;
     const w = wellState();
     const s = w.sleepSheet;
-    let which = handleEl ? handleEl.dataset.sleepHandle : null;
+    let which = handleEl?.dataset.sleepHandle || clock.dataset.activeHand;
     if (!which) {
       const t = dialTimeFromEvent(clock, e);
       const db = Math.abs(((t - s.bed + 720 + 1440) % 1440) - 720);
@@ -2957,6 +3209,7 @@
     clearTimeout(sleepSaveTimer); sleepSaveTimer = null;
     sleepDrag = { which, clock, pointerId: e.pointerId, snap: snapshotState(), moved: false };
     clock.classList.add("is-dragging");
+    selectSleepHand(clock, which);
     const active = which === "bed" ? $("#sleepBedHandle") : $("#sleepWakeHandle");
     if (active && active.focus) active.focus({ preventScroll: true });
     try { clock.setPointerCapture(e.pointerId); } catch (err) {}
@@ -2980,6 +3233,7 @@
     sleepDrag = null;
     if (drag.moved) queueSleepSave(drag.snap, 0);
     else renderSleep(wellState());
+    if (e?.type === "pointerup") playSleepClockFeedback(drag.clock);
   }
   function onSleepHandleKey(e) {
     const handle = e.target instanceof Element ? e.target.closest("[data-sleep-handle]") : null;
@@ -3035,6 +3289,7 @@
       else deleteNutrientLog(kind, id);
       return true;
     }
+    if (t.closest("#waterUndo")) { undoWater(); return true; }
     const wellReset = t.closest("[data-well-reset]");
     if (wellReset) {
       const kind = wellReset.dataset.wellReset;
@@ -3127,15 +3382,15 @@
     if (kind === "water") { w.water = 0; w.logs.water = w.logs.water.filter((entry) => entry.date !== planDateKey()); }
     else if (kind === "protein") {
       const m = proteinMetric(w);
-      if (m === "hydration") { w.water = 0; w.logs.water = w.logs.water.filter((entry) => entry.date !== planDateKey()); }
-      else if (m === "protein") { w.protein = 0; w.logs.protein = w.logs.protein.filter((entry) => entry.date !== planDateKey()); }
+      if (m === "protein") { w.protein = 0; w.logs.protein = w.logs.protein.filter((entry) => entry.date !== planDateKey()); }
       else { w.nutrients[m] = 0; w.logs[m] = w.logs[m].filter((entry) => entry.date !== planDateKey()); }
     } else if (kind === "move") { w.move = 0; w.logs.move = []; }
     else return;
+    const undo = kind === "water" ? pushWaterUndo(undoSnapshot(snap)) : null;
     persist();
     renderWellness();
     if (!label) label = kind === "water" ? "Water log cleared." : kind === "protein" ? "Nutrient log cleared." : "Run history cleared.";
-    toast(label, () => restoreSnapshot(snap));
+    toast(label, undo || undoSnapshot(snap));
   }
   function deleteAllSleep() {
     const w = wellState();
@@ -3149,7 +3404,7 @@
     resetSleepDraft(false);
     persist();
     renderWellness();
-    toast("Sleep history cleared.", () => restoreSnapshot(snap));
+    toast("Sleep history cleared.", undoSnapshot(snap));
   }
   // Kept as a thin alias so older palette/quick actions still work.
   function logWellness(kind, delta, originEl) {
@@ -3187,10 +3442,10 @@
     const w = wellState();
     const metric = isWater ? "water" : proteinMetric(w);
     const unit = isWater ? "ml" : NUTRIENTS[metric].unit;
-    const maxOne = isWater ? 3000 : metric === "hydration" ? 3000 : metric === "calcium" ? 3000 : 300;
+    const maxOne = isWater ? 3000 : metric === "calories" ? 2000 : metric === "calcium" ? 3000 : 300;
     const copy = isWater
       ? { empty: "Enter how much water — even 150 ml counts.", pos: "Enter a positive number of millilitres.", big: "That’s a lot for one entry — try 3,000 ml or less." }
-      : { empty: "Enter an amount — even a small one counts.", pos: "Enter a positive number of " + (unit === "g" ? "grams" : "milligrams"), big: unit === "g" ? "Let’s keep one entry under 300 g." : "Let’s keep one entry at 3,000 or less." };
+      : { empty: "Enter an amount — even a small one counts.", pos: "Enter a positive number of " + (unit === "g" ? "grams" : unit === "kcal" ? "kilocalories" : "milligrams"), big: unit === "g" ? "Let’s keep one entry under 300 g." : unit === "kcal" ? "Let’s keep one entry at 2,000 kcal or less." : "Let’s keep one entry at 3,000 or less." };
     clearWellnessError(kind);
     if (!raw) { showWellnessError(kind, copy.empty, input); return; }
     const num = Number(raw);
@@ -3215,6 +3470,14 @@
     }
     const clock = $("#sleepClock");
     if (clock) {
+      $(".sleep-clock-touch", clock)?.addEventListener("click", () => playSleepClockFeedback(clock));
+      $$("[data-sleep-select]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const which = button.dataset.sleepSelect;
+          selectSleepHand(clock, which);
+          $(`[data-sleep-handle="${which}"]`, clock)?.focus({ preventScroll: true });
+        });
+      });
       clock.addEventListener("pointerdown", onSleepPointerDown);
       clock.addEventListener("pointermove", onSleepPointerMove);
       clock.addEventListener("pointerup", onSleepPointerUp);
@@ -3239,7 +3502,8 @@
       else if (e.target.id === "careCustomForm") { e.preventDefault(); careAddCustomTracker(); }
       else if (e.target.id === "napForm") {
         e.preventDefault();
-        const entry = addNap({ date: planDateKey(), start: timeToMins($("#napStart")?.value), end: timeToMins($("#napEnd")?.value) }, $("#napError"));
+        const { entry, error } = addNap({ date: planDateKey(), start: timeToMins($("#napStart")?.value), end: timeToMins($("#napEnd")?.value) });
+        setNapError("#napError", error);
         if (entry) updateNapMeta();
       } else if (e.target.id === "sleepNapForm") { e.preventDefault(); submitSleepNap(); }
       else if (e.target.id === "sleepEditorForm") e.preventDefault();
@@ -3374,7 +3638,7 @@
     addKind = null;
     persist();
     renderRituals();
-    toast("“" + title + "” added to your anchors.", () => restoreSnapshot(snap));
+    toast("“" + title + "” added to your anchors.", undoSnapshot(snap));
     requestAnimationFrame(() => {
       const row = $(`.check-row[data-id="${cssEscape(id)}"]`);
       if (row) row.focus({ preventScroll: true });
@@ -3390,7 +3654,7 @@
     delete state.checks.rituals[state.view][id];
     persist();
     renderRituals();
-    toast("“" + item.title + "” removed.", () => restoreSnapshot(snap));
+    toast("“" + item.title + "” removed.", undoSnapshot(snap));
   }
 
   function syncSettingsCards() {
@@ -3605,7 +3869,10 @@
           : left + (left === 1 ? " plan" : " plans") + " still ahead";
     }
     const wrap = $("#todayProgress");
-    if (wrap) wrap.setAttribute("aria-label", done + " of " + total + " plans kept today");
+    if (wrap) {
+      wrap.hidden = total === 0;
+      wrap.setAttribute("aria-label", done + " of " + total + " plans kept today");
+    }
   }
 
   function updateNextCard() {
@@ -3615,6 +3882,7 @@
     const primary = $("#heroPrimary");
     const label = $("#heroPrimaryLabel");
     primary.disabled = false;
+    card.hidden = !next;
     if (!events.length) {
       // A clear page: the hero offers the first step instead of an empty "done".
       $("#nextTime").textContent = "Today";
@@ -3725,7 +3993,7 @@
     persist();
     renderTimeline(false);
     updateDerived();
-    toast("“" + title.slice(0, 40) + "” updated.", () => restoreSnapshot(snap));
+    toast("“" + title.slice(0, 40) + "” updated.", undoSnapshot(snap));
     focusInRow(id, ".tl-title-btn");
   }
 
@@ -3766,7 +4034,7 @@
     persist();
     renderTimeline(false);
     updateDerived();
-    const undo = () => restoreSnapshot(snap);
+    const undo = undoSnapshot(snap);
     if (!was) {
       const allDone = visibleEvents(ev.date).every((e) => eventDone(e.id));
       if (allDone) {
@@ -3795,7 +4063,7 @@
     updateDerived();
     const allDone = visibleEvents().every((e) => eventDone(e.id));
     burst(originEl || $("#heroPrimary"), allDone);
-    toast(allDone ? "All plans done." : "“" + eventTitle(next) + "” checked off.", () => restoreSnapshot(snap));
+    toast(allDone ? "All plans done." : "“" + eventTitle(next) + "” checked off.", undoSnapshot(snap));
   }
 
   function deleteCustomEvent(id) {
@@ -3811,7 +4079,7 @@
     persist();
     renderTimeline(false);
     updateDerived();
-    toast("“" + ev.title + "” taken off the plan.", () => restoreSnapshot(snap));
+    toast("“" + ev.title + "” taken off the plan.", undoSnapshot(snap));
   }
 
   function swapTimes(fromId, toId) {
@@ -3828,7 +4096,7 @@
     persist();
     renderTimeline(false);
     updateDerived();
-    toast("“" + from.title + "” moved to " + toTime + ".", () => restoreSnapshot(snap));
+    toast("“" + from.title + "” moved to " + toTime + ".", undoSnapshot(snap));
   }
 
   function moveEventBy(id, delta) {
@@ -3846,7 +4114,7 @@
     persist();
     renderTimeline(false);
     updateDerived();
-    toast("“" + events[idx].title + "” moved to " + toTime + ".", () => restoreSnapshot(snap));
+    toast("“" + events[idx].title + "” moved to " + toTime + ".", undoSnapshot(snap));
     focusInRow(id, ".tl-grip");
   }
 
@@ -3963,6 +4231,7 @@
   const planDuration = (plan) => Math.max(1, Number.parseInt(plan.dur, 10) || 30);
 
   let planner = null;
+  let focusGarden = null;
 
   // The Planner page lives in planner.js (window.createPlanner). Anything that
   // changes plans calls updateDerived(), which lands here.
@@ -3974,13 +4243,13 @@
   let moneyType = "expense";
   let moneyCategory = FIN_CATEGORIES.expense[0];
   let moneyWho = "us";
+  let moneyEditing = null;
 
   const finCurrency = () => (FIN_CURRENCIES[state.finance.currency] ? state.finance.currency : "INR");
   const finMonthKey = (date) => planDateKey(date).slice(0, 7);
   const finViewedMonth = () => state.finance.month || finMonthKey(new Date());
 
-  function finMoney(amount) {
-    const code = finCurrency();
+  function finMoney(amount, code = finCurrency()) {
     try {
       return new Intl.NumberFormat("en-IN", { style: "currency", currency: code, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(amount) || 0);
     } catch (e) {
@@ -3998,7 +4267,7 @@
   function finMonthTotals(key) {
     let spent = 0, income = 0, count = 0;
     state.finance.entries.forEach((entry) => {
-      if (entry.date.slice(0, 7) !== key) return;
+      if (entry.date.slice(0, 7) !== key || entry.currency !== finCurrency()) return;
       count += 1;
       if (entry.type === "income") income += entry.amount; else spent += entry.amount;
     });
@@ -4014,6 +4283,31 @@
     return entries;
   }
 
+  function resetMoneyEntry() {
+    moneyEditing = null;
+    $("#moneyForm").reset();
+    finSetType("expense");
+    moneyWho = "us";
+    $("#moneyEntryCurrency").value = finCurrency();
+    const today = planDateKey();
+    $("#moneyDate").value = today.startsWith(finViewedMonth()) ? today : "";
+    clearMoneyError();
+  }
+
+  function editMoneyEntry(entry) {
+    moneyEditing = entry.id;
+    finSetType(entry.type);
+    moneyCategory = entry.category;
+    moneyWho = entry.who;
+    $("#moneyAmount").value = entry.amount;
+    $("#moneyTitleInput").value = entry.title;
+    $("#moneyDate").value = entry.date;
+    $("#moneyEntryCurrency").value = entry.currency;
+    clearMoneyError();
+    renderFinance();
+    $("#moneyTitleInput").focus();
+  }
+
   function renderFinance() {
     const root = $("#money");
     if (!root) return;
@@ -4022,30 +4316,37 @@
     const key = state.finance.month || currentKey;
     const totals = finMonthTotals(key);
     const budget = state.finance.budget;
+    const budgetCode = budget ? state.finance.budgetCurrency : finCurrency();
+    const otherBudget = budget > 0 && budgetCode !== finCurrency();
     const over = budget > 0 && totals.spent > budget;
     setText("#moneyMonth", finMonthLabel(key));
     setText("#moneySpent", finMoney(totals.spent));
     setText("#moneyIncome", finMoney(totals.income));
-    setText("#moneyBudgetValue", budget > 0 ? finMoney(budget) : "\u2014");
+    setText("#moneyBudgetValue", budget > 0 ? finMoney(budget, budgetCode) + (otherBudget ? ` ${budgetCode}` : "") : "\u2014");
     const thisBtn = $("#moneyThisMonth");
     if (thisBtn) thisBtn.hidden = key === currentKey;
     const currency = $("#moneyCurrency");
     if (currency && currency.value !== finCurrency()) currency.value = finCurrency();
-    $$("[data-fin-sign]", root).forEach((el) => { el.textContent = FIN_CURRENCIES[finCurrency()]; });
-    const pct = budget > 0 ? Math.min(100, Math.round((totals.spent / budget) * 100)) : 0;
+    setText("#moneyBudgetSign", FIN_CURRENCIES[budgetCode]);
+    setText("#moneyEntrySign", FIN_CURRENCIES[$("#moneyEntryCurrency").value]);
+    const pct = budget > 0 && !otherBudget ? Math.min(100, Math.round((totals.spent / budget) * 100)) : 0;
     const fill = $("#moneyBudgetFill");
     if (fill) { fill.style.width = pct + "%"; fill.classList.toggle("is-over", over); }
     const meter = $("#moneyBudgetMeter");
-    if (meter) meter.setAttribute("aria-valuenow", String(pct));
+    if (meter) { meter.hidden = !budget || otherBudget; meter.setAttribute("aria-valuenow", String(pct)); }
     const note = $("#moneyBudgetNote");
     if (note) {
-      note.textContent = budget <= 0 ? "No monthly budget set." : over ? "Over budget by " + finMoney(totals.spent - budget) + "." : finMoney(budget - totals.spent) + " left this month.";
-      note.classList.toggle("is-over", over);
+      note.textContent = otherBudget ? `Recurring budget in ${budgetCode}. Switch totals to ${budgetCode} to edit it.`
+        : budget <= 0 ? "Set a recurring monthly budget." : over ? "Over the monthly budget by " + finMoney(totals.spent - budget) + "." : finMoney(budget - totals.spent) + " left in the monthly budget.";
+      note.classList.toggle("is-over", over && !otherBudget);
     }
+    $("#moneyBudgetForm").hidden = otherBudget;
     const input = $("#moneyBudgetInput");
     if (input && document.activeElement !== input) input.value = budget > 0 ? String(budget) : "";
     $$("[data-money-type]", root).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.moneyType === moneyType)));
-    setText("#moneySubmitLabel", moneyType === "income" ? "Add income" : "Add expense");
+    setText("#moneyFormTitle", moneyEditing ? "Edit entry" : "New entry");
+    setText("#moneySubmitLabel", moneyEditing ? "Save changes" : moneyType === "income" ? "Add income" : "Add expense");
+    $("#moneyCancelEdit").hidden = !moneyEditing;
     setText("#moneyWhoLabel", moneyType === "income" ? "Received by" : "Paid by");
     const cats = $("#moneyCategories");
     if (cats) cats.innerHTML = FIN_CATEGORIES[moneyType].map((c) => `<button class="money-chip${c === moneyCategory ? " is-on" : ""}" type="button" data-money-category="${esc(c)}" aria-pressed="${c === moneyCategory}">${esc(c)}</button>`).join("");
@@ -4062,8 +4363,8 @@
         return `<li class="money-row">
           <span class="money-row-date">${esc(day)}</span>
           <span class="money-row-info"><strong>${esc(entry.title)}</strong><small>${esc(entry.category)} \u00b7 ${esc(FIN_WHO[entry.who])}</small></span>
-          <span class="money-row-amount${entry.type === "income" ? " is-income" : ""}">${entry.type === "income" ? "+" : "\u2212"}${esc(finMoney(entry.amount))}</span>
-          <button class="money-remove" type="button" data-money-remove="${esc(entry.id)}" aria-label="Remove ${esc(entry.title)}" title="Remove"><svg class="ico"><use href="#i-x"></use></svg></button>
+          <span class="money-row-amount${entry.type === "income" ? " is-income" : ""}">${entry.type === "income" ? "+" : "\u2212"}${esc(finMoney(entry.amount, entry.currency))} <small>${esc(entry.currency)}</small></span>
+          <span class="money-row-actions"><button class="link-btn" type="button" data-money-edit="${esc(entry.id)}" aria-label="Edit ${esc(entry.title)}">Edit</button><button class="money-remove" type="button" data-money-remove="${esc(entry.id)}" aria-label="Remove ${esc(entry.title)}" title="Remove"><svg class="ico"><use href="#i-x"></use></svg></button></span>
         </li>`;
       }).join("");
     }
@@ -4085,21 +4386,28 @@
     clearMoneyError();
     const amountEl = $("#moneyAmount");
     const titleEl = $("#moneyTitleInput");
-    const amount = Number(String(amountEl.value).replace(/,/g, ""));
+    const dateEl = $("#moneyDate");
+    const date = dateEl.value;
+    const currency = $("#moneyEntryCurrency").value;
+    const amount = Math.round(Number(String(amountEl.value).replace(/,/g, "")) * 100) / 100;
     const title = titleEl.value.trim().replace(/\s+/g, " ").slice(0, 60);
     if (!isFinite(amount) || amount <= 0) { showMoneyError("Enter an amount above 0.", amountEl); return; }
     if (amount > 1e12) { showMoneyError("That amount is too large.", amountEl); return; }
     if (!title) { showMoneyError("Give this entry a name.", titleEl); return; }
+    if (!validPlanDate(date)) { showMoneyError("Choose a transaction date.", dateEl); return; }
+    if (!Object.hasOwn(FIN_CURRENCIES, currency)) return;
+    const previous = state.finance.entries.find((entry) => entry.id === moneyEditing);
+    if (moneyEditing && !previous) { resetMoneyEntry(); renderFinance(); toast("That entry is no longer available."); return; }
+    if (previous && previous.currency !== currency && !window.confirm(`Save this entry in ${currency}? The amount you entered will be used as-is.`)) return;
     const snap = snapshotState();
-    const entry = { id: uid("fin-"), title, amount: Math.round(amount * 100) / 100, type: moneyType, category: moneyCategory, who: moneyWho, date: planDateKey(), at: nowHM() };
-    state.finance.entries.unshift(entry);
+    const entry = { id: previous?.id || uid("fin-"), title, amount, currency, type: moneyType, category: moneyCategory, who: moneyWho, date, at: previous?.at || nowHM() };
+    if (previous) Object.assign(previous, entry);
+    else state.finance.entries.unshift(entry);
     finSortEntries(state.finance.entries);
-    state.finance.month = null;
     persist();
-    amountEl.value = "";
-    titleEl.value = "";
+    resetMoneyEntry();
     renderFinance();
-    toast((entry.type === "income" ? "Income added: " : "Expense added: ") + finMoney(entry.amount) + ".", () => restoreSnapshot(snap));
+    toast(`${previous ? "Entry updated" : entry.type === "income" ? "Income added" : "Expense added"} for ${plannerShortDate.format(new Date(date + "T12:00:00"))} · ${finMoney(amount, currency)} ${currency}.`, undoSnapshot(snap));
     amountEl.focus();
   }
   function removeMoneyEntry(id) {
@@ -4107,9 +4415,10 @@
     if (idx < 0) return;
     const snap = snapshotState();
     state.finance.entries.splice(idx, 1);
+    if (moneyEditing === id) resetMoneyEntry();
     persist();
     renderFinance();
-    toast("Entry removed.", () => restoreSnapshot(snap));
+    toast("Entry removed.", undoSnapshot(snap));
   }
   function onMoneyBudgetSubmit(e) {
     e.preventDefault();
@@ -4117,6 +4426,7 @@
     const err = $("#moneyBudgetError");
     if (err) err.hidden = true;
     const raw = String(input.value).trim();
+    if (state.finance.budget && state.finance.budgetCurrency !== finCurrency()) return;
     const value = raw === "" ? 0 : Number(raw);
     if (!isFinite(value) || value < 0 || value > 1e12) {
       if (err) { err.textContent = "Enter a budget of 0 or more."; err.hidden = false; }
@@ -4125,10 +4435,11 @@
     }
     const snap = snapshotState();
     state.finance.budget = Math.round(value * 100) / 100;
+    state.finance.budgetCurrency = finCurrency();
     persist();
     input.value = state.finance.budget > 0 ? String(state.finance.budget) : "";
     renderFinance();
-    toast(state.finance.budget > 0 ? "Monthly budget set to " + finMoney(state.finance.budget) + "." : "Monthly budget cleared.", () => restoreSnapshot(snap));
+    toast(state.finance.budget > 0 ? "Monthly budget set to " + finMoney(state.finance.budget) + "." : "Monthly budget cleared.", undoSnapshot(snap));
   }
   function bindMoneyEvents() {
     const root = $("#money");
@@ -4153,34 +4464,43 @@
       renderFinance();
     });
     $("#moneyForm").addEventListener("submit", onMoneySubmit);
-    ["#moneyAmount", "#moneyTitleInput"].forEach((sel) => $(sel).addEventListener("input", clearMoneyError));
+    ["#moneyAmount", "#moneyTitleInput", "#moneyDate"].forEach((sel) => $(sel).addEventListener("input", clearMoneyError));
     $("#moneyList").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-money-remove]");
-      if (btn) removeMoneyEntry(btn.dataset.moneyRemove);
+      const edit = e.target.closest("[data-money-edit]");
+      const remove = e.target.closest("[data-money-remove]");
+      const record = edit && state.finance.entries.find((entry) => entry.id === edit.dataset.moneyEdit);
+      if (record) editMoneyEntry(record);
+      if (remove) removeMoneyEntry(remove.dataset.moneyRemove);
     });
+    $("#moneyCancelEdit").addEventListener("click", () => { resetMoneyEntry(); renderFinance(); $("#moneyAmount").focus(); });
+    $("#moneyEntryCurrency").addEventListener("change", () => { $("#moneyEntrySign").textContent = FIN_CURRENCIES[$("#moneyEntryCurrency").value]; });
     $("#moneyBudgetForm").addEventListener("submit", onMoneyBudgetSubmit);
     $("#moneyBudgetInput").addEventListener("input", () => { const err = $("#moneyBudgetError"); if (err) err.hidden = true; });
     root.addEventListener("click", (e) => {
       const step = e.target.closest("[data-money-step]");
       if (step) {
         state.finance.month = shiftFinMonth(finViewedMonth(), Number(step.dataset.moneyStep) || 0);
+        if (!moneyEditing) $("#moneyDate").value = planDateKey().startsWith(finViewedMonth()) ? planDateKey() : "";
         persist();
         renderFinance();
         return;
       }
       if (e.target.closest("#moneyThisMonth")) {
         state.finance.month = null;
+        if (!moneyEditing) $("#moneyDate").value = planDateKey();
         persist();
         renderFinance();
       }
     });
     $("#moneyCurrency").addEventListener("change", (e) => {
-      if (!FIN_CURRENCIES[e.target.value]) return;
+      if (!Object.hasOwn(FIN_CURRENCIES, e.target.value)) return;
       state.finance.currency = e.target.value;
+      if (!moneyEditing) $("#moneyEntryCurrency").value = e.target.value;
       persist();
       renderFinance();
-      toast("Currency set to " + state.finance.currency + ".");
+      toast(`Showing totals in ${state.finance.currency}. Saved entries keep their currencies.`);
     });
+    resetMoneyEntry();
   }
 
   /* ---------- Letter envelope ---------- */
@@ -4244,7 +4564,7 @@
       const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
-      link.download = "dear-me-backup-" + planDateKey() + ".json";
+      link.download = "dear-me-home-preview-backup-" + planDateKey() + ".json";
       document.body.append(link);
       link.click();
       link.remove();
@@ -4467,7 +4787,16 @@
   /* ---------- Pages: each area is its own hash-routed page ---------- */
   // Today keeps the greeting, Today’s rhythm and Little anchors; the other four
   // areas open full-width on their own address (#/planner, #/care, #/money, #/notes).
-  const PAGE_TITLES = { today: "Today", planner: "Planner", care: "Everyday care", money: "Money", notes: "Little notes", movement: "Movement", mood: "Mood Studio", body: "Body Progress", sleep: "Sleep" };
+  const PAGE_TITLES = { today: "Today", planner: "Planner", care: "Everyday care", money: "Money", notes: "Little notes", movement: "Movement", mood: "Mood Studio", body: "Body Progress", focus: "Focus session", sleep: "Sleep" };
+  const PAGE_ICONS = { today: "i-sun", planner: "i-calendar", care: "i-heart", money: "i-wallet", notes: "i-mail", movement: "i-activity", mood: "i-care-mood", body: "i-scale", focus: "i-clock", sleep: "i-moon" };
+  const MORE_PAGES = ["focus", "money", "movement", "mood", "body", "sleep"];
+
+  function openPageDirectory() {
+    const links = $("#pageDirectoryLinks");
+    const page = currentPage();
+    links.innerHTML = MORE_PAGES.map((id) => `<a href="#/${id}" data-page="${id}"${id === page ? ' aria-current="page"' : ""}>${icon(PAGE_ICONS[id])}<span>${PAGE_TITLES[id]}</span></a>`).join("");
+    showOverlay($("#pageDirectory"), "directory", links.querySelector("a"));
+  }
   // Old scroll targets still work for the palette and map onto the routed pages.
   const SCROLL_PAGES = { top: "today", timeline: "today", rituals: "today", week: "planner", wellness: "care", money: "money", note: "notes" };
   let pendingScrollId = null;
@@ -4511,6 +4840,8 @@
     };
     $$(".nav-item[data-page]").forEach(mark);
     $$(".mobile-nav [data-page]").forEach(mark);
+    $('.mobile-nav [data-page="care"]').classList.toggle("is-section", ["movement", "mood", "body"].includes(page));
+    $('.mobile-nav [data-action="directory"]').classList.toggle("is-section", ["money", "focus"].includes(page));
     positionNavIndicator();
   }
 
@@ -4518,13 +4849,26 @@
     const options = opts || {};
     if (!PAGE_TITLES[page]) page = "today";
     const changed = document.body.dataset.page !== page;
+    const careWasOnToday = Boolean($("#todayCareMirror #wellnessGrid"));
+    if (changed) {
+      littleHome?.closeQuick();
+      hideOverlay(false);
+    }
     document.body.dataset.page = page;
     document.documentElement.dataset.page = page;
+    littleHome?.mountCare(page);
+    if (littleHome && careWasOnToday !== (page === "today")) {
+      applyCareLayout(wellState(), false);
+      // Re-render after the care cards move so Today can show the compact plate-only card and Everyday care the full tracker.
+      renderWellness();
+    }
+    if (page === "today" || page === "notes") littleHome?.render();
     if (page === "movement") movement?.enter();
     bodyProgress?.render();
     if (page === "mood") moodStudio?.render();
     if (page === "sleep") renderSleepPage(wellState());
     if (page === "planner") planner?.enter();
+    if (page === "focus") focusGarden?.render();
     setActiveNav(page);
     syncTitle();
     const scrollId = pendingScrollId || options.scrollTo || null;
@@ -4587,7 +4931,7 @@
     checks[id] = !was;
     persist();
     renderRituals();
-    const undo = () => restoreSnapshot(snap);
+    const undo = undoSnapshot(snap);
     if (!was) {
       const p = persona();
       if (list.length && list.every((r) => checks[r.id])) {
@@ -4623,6 +4967,7 @@
   let addClockMode = "hour";
   let addClockAngle = 120;
   let plannerEditingPlan = null;
+  let plannerAddOwner = null;
 
   function renderAddClock() {
     const input = $("#addExactTime");
@@ -4695,31 +5040,32 @@
     $("#addForm").reset();
     const poppy = state.view === "poppy";
     plannerEditingPlan = options.plan || null;
+    plannerAddOwner = options.date && (options.owner === "us" || options.owner === state.view) ? options.owner : null;
     const plan = plannerEditingPlan;
     const editing = Boolean(plan);
     $("#poppyAddOptions").hidden = !poppy;
     $("#addSharedFields").hidden = poppy;
-    $("#addSharedFields .field-who").hidden = editing;
+    $("#addSharedFields .field-who").hidden = editing || !!plannerAddOwner;
     $("#plannerAddFields").hidden = !options.date;
     $("#plannerAvailability").hidden = !options.date;
     const extraFields = $("#plannerExtraFields");
     if (extraFields) {
       extraFields.hidden = !options.date;
-      $("#addPlanCategory").value = plan?.category || "personal";
+      $("#addPlanCategory").value = plan?.category || options.category || "personal";
       $("#addPlanPriority").value = plan?.priority || "normal";
       $("#addPlanEnergy").value = plan?.energy || "medium";
       $("#addPlanReminder").value = Number.isInteger(plan?.reminder) ? String(plan.reminder) : "";
       $("#addPlanNotes").value = plan?.notes || "";
     }
     $("#addPlanDate").value = options.date || planDateKey();
-    $("#addPlanDuration").innerHTML = durationOptions(plan?.dur || "30 min");
+    $("#addPlanDuration").innerHTML = durationOptions(plan?.dur || (options.duration ? options.duration + " min" : "30 min"));
     $("#plannerRepeatField").hidden = editing;
     $("#plannerRepeatEdit").hidden = !plan?.seriesId;
     const startTime = plan?.time || options.time || "16:30";
-    $("#addName").value = plan?.title || "";
+    $("#addName").value = plan?.title || options.title || "";
     $("#addTime").value = $("#addExactTime").value = startTime;
-    $("#addTitle").textContent = editing ? "Edit plan" : poppy ? "Add a plan" : "Add to our day";
-    $("#addSubmitLabel").textContent = editing ? "Save plan" : poppy ? "Add plan" : "Add to our day";
+    $("#addTitle").textContent = editing ? "Edit plan" : plannerAddOwner === "us" ? "Plan time together" : "Add a plan";
+    $("#addSubmitLabel").textContent = editing ? "Save plan" : plannerAddOwner === "us" ? "Add shared plan" : "Add plan";
     $("#plannerDelete").hidden = !editing;
     $("#addNameLabel").textContent = poppy ? "What are you doing?" : "What is it?";
     $("#addExactDetails").open = false;
@@ -4736,7 +5082,8 @@
   }
 
   function addPlanOwner() {
-    return plannerEditingPlan?.owner || (state.view === "poppy" ? "poppy" : ($('#addForm input[name="owner"]:checked')?.value || "us"));
+    return plannerEditingPlan?.owner || plannerAddOwner ||
+      (state.view === "tany" && $('#addForm input[name="owner"][value="us"]').checked ? "us" : state.view);
   }
 
   function plannerBusyTimes(date, owner, excludingIds) {
@@ -4960,7 +5307,7 @@
     const message = occurrences.length > 1
       ? occurrences.length + (plan ? " plans updated." : " weekly plans added.")
       : plan ? "Plan updated." : "Plan added at " + time + ".";
-    toast(message, () => restoreSnapshot(snap));
+    toast(message, undoSnapshot(snap));
   }
 
   /* ---------- Settings ---------- */
@@ -5032,7 +5379,7 @@
     setText("#statCareSub", careScore === 6 ? "All logged" : "logged");
 
     const session = state.plannerFocus;
-    const f = session && events.some((event) => event.id === session.planId) ? session : null;
+    const f = session && (!session.who || session.who === state.view) && events.some((event) => event.id === session.planId) ? session : null;
     const focusVal = $("#statFocusVal");
     const focusSub = $("#statFocusSub");
     if (f) {
@@ -5146,7 +5493,7 @@
     const dist = runDistance(w);
     const goal = careCfg(w).targets.runKm;
     if (dist >= goal && dist - 0.5 < goal) burst(originEl, true);
-    toast("Logged +0.5 km walk.", () => restoreSnapshot(snap));
+    toast("Logged +0.5 km walk.", undoSnapshot(snap));
   }
 
   function dashQuickMood(level, originEl) {
@@ -5158,7 +5505,7 @@
     persist();
     renderWellness();
     if (v >= 4) burst(originEl, false);
-    toast("Mood logged: " + MOOD_LABELS[v] + ".", () => restoreSnapshot(snap));
+    toast("Mood logged: " + MOOD_LABELS[v] + ".", undoSnapshot(snap));
   }
 
   function dashQuickBasics() {
@@ -5235,7 +5582,7 @@
 
     const curMonth = finMonthKey(new Date());
     const totals = finMonthTotals(curMonth);
-    const budget = state.finance.budget;
+    const budget = state.finance.budgetCurrency === finCurrency() ? state.finance.budget : 0;
     const pct = budget > 0 ? Math.min(100, Math.round((totals.spent / budget) * 100)) : 0;
     const over = budget > 0 && totals.spent > budget;
     const latest = state.finance.entries.find((e) => e.date.slice(0, 7) === curMonth);
@@ -5244,7 +5591,7 @@
     moneyBody.innerHTML = `
       <div class="tsc-money-fig"><strong>${esc(finMoney(totals.spent))}</strong>${budget > 0 ? ` <small>of ${esc(finMoney(budget))}</small>` : ""}</div>
       <div class="tsc-bar"><span class="${over ? "is-over" : ""}" style="width:${pct}%"></span></div>
-      <div class="tsc-muted">${latest ? "Latest: " + esc(latest.title) + " · " + esc(finMoney(latest.amount)) : "No entries this month."}</div>
+      <div class="tsc-muted">${latest ? "Latest: " + esc(latest.title) + " · " + esc(finMoney(latest.amount, latest.currency)) : "No entries this month."}</div>
     `;
 
     const partnerName = state.view === "poppy" ? "Tany" : "Poppy";
@@ -5261,6 +5608,7 @@
     renderTodayCare();
     renderTodayUpcoming();
     renderTodayShared();
+    littleHome?.render();
   }
 
   function renderDashModal() {
@@ -5333,21 +5681,18 @@
     const next = nextEvent();
     const imgIcon = (src) => `<span class="pi-icon"><img src="${src}" alt=""></span>`;
     const svgIcon = (id) => `<span class="pi-icon">${icon(id)}</span>`;
-    const partner = state.view === "poppy" ? "Tany" : "Poppy";
     const me = persona().name;
     return [
+      ...Object.keys(PAGE_TITLES).map((page) => ({ group: "Pages", label: PAGE_TITLES[page], sub: page === "notes" ? "Letters, shared goals and memories" : "", icon: svgIcon(PAGE_ICONS[page]), key: "Page", run: () => goToPage(page) })),
       { group: "Switch view", label: "Switch to Poppy’s view", sub: "", icon: imgIcon(PROFILES.poppy.avatar), key: "View", run: () => setView("poppy") },
       { group: "Switch view", label: "Switch to Tany’s view", sub: "", icon: imgIcon(PROFILES.tany.avatar), key: "View", run: () => setView("tany") },
-      { group: "Do something", label: "Add to our day", sub: "", icon: svgIcon("i-plus"), key: "Action", run: openAdd },
+      { group: "Do something", label: "Add a plan", sub: "", icon: svgIcon("i-plus"), key: "Action", run: openAdd },
       { group: "Do something", label: "Log a glass of water", sub: "Add 250 ml to " + me + "’s water", icon: svgIcon("i-droplet"), key: "Care", run: () => logWellness("water", WELL_GLASS) },
       { group: "Do something", label: "Log a protein meal", sub: "Add 30 g to " + me + "’s protein", icon: svgIcon("i-utensils"), key: "Care", run: () => logWellness("protein", WELL_MEAL) },
       { group: "Do something", label: "Mark next plan done", sub: next ? next.time + " · " + eventTitle(next) : "Nothing left — all done", icon: svgIcon("i-check"), key: "Action", disabled: !next, run: () => markNextDone($("#heroPrimary")) },
       { group: "Do something", label: "Make it feel like yours", sub: "", icon: svgIcon("i-sliders"), key: "Settings", run: openSettings },
       { group: "Jump to", label: "Today’s rhythm", sub: "", icon: svgIcon("i-clock"), key: "Jump", run: () => scrollToSection("timeline") },
-      { group: "Jump to", label: "Everyday care", sub: "", icon: svgIcon("i-heart"), key: "Jump", run: () => scrollToSection("wellness") },
       { group: "Jump to", label: "Little anchors", sub: "", icon: svgIcon("i-sparkles"), key: "Jump", run: () => scrollToSection("rituals") },
-      { group: "Jump to", label: "Our week", sub: "", icon: svgIcon("i-calendar"), key: "Jump", run: () => scrollToSection("week") },
-      { group: "Jump to", label: "Little notes", sub: "From " + partner, icon: svgIcon("i-mail"), key: "Jump", run: () => scrollToSection("note") },
       { group: "Start over", label: "Start fresh", sub: "Clears saved data", icon: svgIcon("i-reset"), key: "Reset", run: resetDay }
     ];
   }
@@ -5494,6 +5839,7 @@
     if (actionEl) {
       const action = actionEl.dataset.action;
       if (action === "search") openPalette();
+      else if (action === "directory") openPageDirectory();
       else if (action === "add") openAdd();
       else if (action === "settings") openSettings();
       else if (action === "customize-today") openDashModal();
@@ -5507,7 +5853,9 @@
 
     // Sidebar, mobile and brand links are real hash links. Re-clicking the page
     // you are already on simply glides back to the top.
-    const navLink = t.closest(".nav-item[data-page], .mobile-nav [data-page], .brand[data-page]");
+    const directoryLink = t.closest("#pageDirectoryLinks [data-page]");
+    if (directoryLink) hideOverlay(false);
+    const navLink = directoryLink || t.closest(".nav-item[data-page], .mobile-nav [data-page], .brand[data-page]");
     if (navLink) {
       const page = navLink.dataset.page;
       if (PAGE_TITLES[page] && currentPage() === page) {
@@ -5553,6 +5901,14 @@
 
   function onDocumentKeydown(e) {
     const key = e.key;
+    const personaTab = e.target.closest?.(".persona-btn");
+    if (personaTab && ["ArrowRight", "ArrowLeft", "Home", "End"].includes(key)) {
+      e.preventDefault();
+      const next = key === "Home" ? "poppy" : key === "End" ? "tany" : personaTab.dataset.persona === "poppy" ? "tany" : "poppy";
+      setView(next);
+      $(`.persona-btn[data-persona="${next}"]`).focus();
+      return;
+    }
     const menu = $("#rowMenu");
     if (key === "Escape" && menu && !menu.hidden) {
       e.preventDefault();
@@ -5657,13 +6013,15 @@
   }
 
   function bindEvents() {
-    $("#periodCard").addEventListener("click", (event) => {
+    const selectPeriodButton = (event) => {
       const day = event.target.closest("[data-period-date]");
       if (day) {
         selectPeriodDate(day.dataset.periodDate);
         if (day.closest("#periodHistory")) $("#periodDate").focus();
       }
-    });
+    };
+    $("#periodWeek").addEventListener("click", selectPeriodButton);
+    $("#periodHistory").addEventListener("click", selectPeriodButton);
     $("#periodDate").addEventListener("change", (event) => selectPeriodDate(event.target.value));
     $("#periodForm").addEventListener("submit", (event) => {
       event.preventDefault();
@@ -5676,7 +6034,7 @@
       state.period.push({ date, flow, note: cleanText($("#periodNote").value, 160) });
       persist();
       renderPeriodTracker();
-      toast("Period entry saved.", () => restoreSnapshot(snap));
+      toast("Period entry saved.", undoSnapshot(snap));
     });
     $("#periodRemove").addEventListener("click", () => {
       if (state.view !== "poppy") return;
@@ -5685,7 +6043,7 @@
       persist();
       renderPeriodTracker();
       $("#periodDate").focus();
-      toast("Period entry removed.", () => restoreSnapshot(snap));
+      toast("Period entry removed.", undoSnapshot(snap));
     });
     document.addEventListener("click", onDocumentClick);
     bindWellness();
@@ -5823,7 +6181,7 @@
     persist();
     renderRituals();
     updateDerived();
-    const undo = () => restoreSnapshot(snap);
+    const undo = undoSnapshot(snap);
     if (!was) {
       if (list.length && list.every((r) => checks[r.id])) {
         burst($(".pt-habits [data-pt-anchor=\"" + cssEscape(id) + "\"]"), true);
@@ -5850,7 +6208,7 @@
     persist();
     renderWellness();
     updateDerived();
-    const undo = () => restoreSnapshot(snap);
+    const undo = undoSnapshot(snap);
     const active = todayBasics(w);
     const allDone = active.length && active.every((b) => basicDone(w, b));
     if (next && allDone) { burst($(".pt-habits [data-pt-basic=\"" + cssEscape(id) + "\"]"), true); toast("All basics ticked.", undo); }
@@ -5878,7 +6236,7 @@
       partner: () => state.wellness[state.view === "poppy" ? "tany" : "poppy"],
       period: () => state.view === "poppy" ? state.period : null,
       plans: () => allEvents().filter((e) => eventBelongs(e, state.view)).map((e) => ({ date: e.date, completed: eventDone(e.id) ? 1 : 0 })),
-      navigate: goToPage, refresh: renderWellness,
+      navigate: goToPage, refresh: renderWellness, deleteCheckin: deleteMoodLog,
       planBreak: (name, duration) => {
         openAdd({ date: planDateKey() });
         $("#addName").value = name;
@@ -5888,6 +6246,42 @@
       }
     });
     movement = window.createMovement({ wellState, persist, refresh: () => { renderWellness(); renderRituals(); }, profile: () => state.view, anchors: () => state.rituals[state.view], navigate: goToPage, today: planDateKey, shiftDate: shiftPlanDate, validDate: validPlanDate, nowHM, uid, reduced: prefersReduced });
+    const openWithInput = (route, selector, value, submit) => {
+      const fill = () => {
+        const field = $(selector);
+        if (currentPage() !== route || !field) return;
+        field.value = value;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        if (submit) field.form?.requestSubmit();
+        field.focus();
+      };
+      const switching = location.hash !== "#/" + route;
+      if (switching) window.addEventListener("hashchange",fill,{once:true});
+      goToPage(route);
+      if (!switching) fill();
+    };
+    littleHome = window.createLittleHome({
+      state: () => state, well: wellState, persist, esc, uid, reduced: prefersReduced, saveIssue: () => storageIssue,
+      today: planDateKey, dateKey: planDateKey, shift: shiftPlanDate, validDate: validPlanDate,
+      time: nowHM, mins: toMinutes, clock: fmtClock, duration: planDuration,
+      plans: allEvents, done: eventDone, distance: runDistance, basics: plannerBasicsState, anchors: plannerAnchorState,
+      navigate: goToPage, water: logWater,
+      undoWater: deleteWaterLog, mood: dashQuickMood, sleep: saveQuickSleep,
+      movementPanel: () => movement.enter(), focus: (action,id) => planner.focus(action,id),
+      openFocus: () => focusGarden?.openFullscreen?.(),
+      moneyToday: () => finMoney(finMonthTotals(planDateKey().slice(0,7)).spent) + " spent this month",
+      openDay: (date) => { if (validPlanDate(date)) { state.plannerDate = date; state.plannerMode = "day"; persist(); goToPage("planner"); } },
+      protein: (amount, meal) => logProteinActive(amount, null, "protein", meal),
+      openPlan: (title, minutes) => {
+        openAdd({ date: planDateKey() });
+        $("#addName").value = title;
+        $("#addPlanDuration").value = minutes;
+        $("#addName").dispatchEvent(new Event("input",{bubbles:true}));
+        $("#addPlanDuration").dispatchEvent(new Event("change",{bubbles:true}));
+      },
+      usePlanner: (value) => openWithInput("planner","#plannerQuickInput",value,false),
+      useMovement: (value) => openWithInput("movement","#movementPhrase",value,true)
+    });
     planner = window.createPlanner({
       state: () => state,
       persist,
@@ -5895,6 +6289,7 @@
       personaName: () => persona().name,
       today: planDateKey,
       onReminder: recordReminder,
+      onFocusStop: (milliseconds, who) => littleHome?.recordFocus(milliseconds, who),
       shiftDate: shiftPlanDate,
       validDate: validPlanDate,
       dateDistance: planDateDistance,
@@ -5905,7 +6300,7 @@
       togglePlan: (id, opts) => toggleEvent(id, opts || {}),
       removePlan: deleteCustomEvent,
       snapshot: snapshotState,
-      restore: restoreSnapshot,
+      undo: undoSnapshot,
       toast,
       sync: () => { renderTimeline(false); updateNavBadge(); updateHeroProgress(); updateNextCard(); renderTodayStats(); renderTodayUpcoming(); renderTodayShared(); },
       syncAll: () => { renderTimeline(false); updateNavBadge(); updateHeroProgress(); updateNextCard(); renderRituals(); renderTodayStats(); renderTodayUpcoming(); renderTodayShared(); },
@@ -5920,6 +6315,12 @@
       toggleBasic: plannerToggleBasic,
       anchorState: plannerAnchorState,
       basicsState: plannerBasicsState
+    });
+    focusGarden = window.createFocusGarden({
+      timer: planner.focusStatus, action: planner.focus, today: planDateKey, profile: () => state.view,
+      duration: planDuration,
+      history: () => state.littleHome?.focus || [],
+      plans: () => allEvents().filter((plan) => plan.date === planDateKey() && eventBelongs(plan,state.view) && !eventDone(plan.id))
     });
     applyTheme();
     syncNote();

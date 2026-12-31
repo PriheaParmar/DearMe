@@ -1,7 +1,7 @@
 window.createMovement = function createMovement(api) {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const isOpen = () => document.body.dataset.page === "movement";
+  const isOpen = () => document.body.dataset.page === "movement" || !!document.querySelector("#todayQuick[open] #movementLogForm");
   const environments = {
     "Lavender Garden": ["#c2a5dc", "#76629b", "#595d77", "#dda9e1"],
     "Mountains": ["#abc1ca", "#59768b", "#436572", "#f1d7a5"],
@@ -58,25 +58,33 @@ window.createMovement = function createMovement(api) {
       "Autumn Woodland": '<path class="movement-butterfly" d="M100 177l13 4-6 6zm64 8 8-1-1 6zm242-1 12-5-3 8z" fill="#efaa59"/>'
     }[env] || "";
     const trees = [[28,158,.8],[111,147,.68],[415,143,.88],[487,178,1.05]];
-    return `<svg viewBox="0 0 520 225" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    const photo = env === "Lavender Garden";
+    const path = photo ? "M35 199C116 187 146 205 230 194S376 171 480 177" : "M35 196C96 201 106 162 175 173S248 206 310 177 403 151 480 158";
+    return `<svg viewBox="0 0 520 225" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs>
         <linearGradient id="movementSky${index}" x2="0" y2="1"><stop class="movement-sky-top"/><stop offset="1" class="movement-sky-bottom"/></linearGradient>
         <linearGradient id="movementGround${index}" x2="0" y2="1"><stop stop-color="${mid}"/><stop offset="1" stop-color="${ground}"/></linearGradient>
+        <linearGradient id="movementRidge${index}" x2=".25" y2="1"><stop stop-color="${far}"/><stop offset="1" stop-color="${mid}"/></linearGradient>
+        <radialGradient id="movementLeaves${index}" cx="34%" cy="19%" r="78%"><stop stop-color="${env === "Cherry Blossom" ? flower : far}"/><stop offset="1" stop-color="${ground}"/></radialGradient>
+        <linearGradient id="movementGravel${index}" x2=".1" y2="1"><stop stop-color="#ece0c6"/><stop offset="1" stop-color="#bbaa90"/></linearGradient>
       </defs>
       <path fill="url(#movementSky${index})" d="M0 0h520v225H0z"/>
       <circle class="movement-sun" cx="386" cy="62" r="27"/>
       <path class="movement-stars" d="M41 28h2m80 30h2m68-33h2m59 50h2m182-31h2m52 24h2m-175-54h2" stroke="#fff8de" stroke-width="2" stroke-linecap="round"/>
-      <path d="${ridge}" fill="${far}"/>
+      <path d="${ridge}" fill="url(#movementRidge${index})"/>
       <path d="M0 141Q75 114 168 149T315 133Q422 102 520 149V225H0Z" fill="${mid}"/>
       ${details}
       <path d="M0 179Q112 145 227 169T397 162Q482 153 520 180V225H0Z" fill="url(#movementGround${index})"/>
-      <path class="movement-route" d="M24 197C91 200 106 162 175 173S248 206 310 177 403 151 480 158" fill="none" stroke="#463b47" stroke-opacity=".24" stroke-width="16" stroke-linecap="round"/>
-      <path d="M24 194C91 197 106 159 175 170S248 203 310 174 403 148 480 155" fill="none" stroke="#ead4ac" stroke-width="12" stroke-linecap="round"/>
-      ${trees.map(([x,y,scale]) => `<g transform="translate(${x} ${y}) scale(${scale})"><g class="movement-tree"><path d="M-2 0v-27h4V0" fill="#5b4550"/><path d="M-18-23a18 17 0 1 1 35 0q-2 8-17 8t-18-8" fill="${env === "Cherry Blossom" ? flower : ground}"/><ellipse cx="-5" cy="-37" rx="12" ry="8" fill="${far}" opacity=".55"/></g></g>`).join("")}
+      ${photo ? '<image class="movement-photo" width="520" height="225" preserveAspectRatio="xMidYMax slice" href="public/art/care-lavender-trail.webp"/><rect class="movement-photo-light" width="520" height="225"/>' : ''}
+      <path class="movement-route" d="${path}" fill="none" stroke="#463b47" stroke-opacity=".32" stroke-width="14" stroke-linecap="round"/>
+      <path class="movement-route-surface" d="${path}" fill="none" stroke="url(#movementGravel${index})" stroke-width="11" stroke-linecap="round"/>
+      <path class="movement-route-grain" d="${path}" fill="none" stroke="#f4ecdb" stroke-width="2" stroke-opacity=".49" stroke-dasharray="1 5 2 7 1 4" stroke-linecap="round"/>
+      <g class="movement-plants">${trees.map(([x,y,scale]) => `<g transform="translate(${x} ${y}) scale(${scale})"><g class="movement-tree"><ellipse cy="1" rx="15" ry="3" fill="#25263a" opacity=".3"/><path d="M-2 0v-27h4V0" fill="#5b4550"/><path d="M-19-23q-5-5 1-11-1-10 10-12 9-9 17 1 9 1 10 11 6 9-1 12-3 8-18 7-15 2-19-8" fill="url(#movementLeaves${index})"/><path d="M-10-29q-2-10 10-15m-11 21q12-6 23-2" fill="none" stroke="${far}" stroke-width="3" stroke-opacity=".28" stroke-linecap="round"/></g></g>`).join("")}
       ${Array.from({length:14},(_,i) => `<g transform="translate(${16+i*37} ${207+i%3*5})"><g class="movement-flower" style="--flower-delay:${-i*.22}s"><path d="M0 0v-8" stroke="#466259"/><circle cy="-8" r="3" fill="${flower}"/><circle cy="-8" r="1" fill="#fff2b2"/></g></g>`).join("")}
+      </g>
       <g class="movement-butterfly" transform="translate(225 128)"><path fill="${flower}" d="M0 2c-12-10-14 0 0 3 14-3 12-13 0-3Z"/></g>
-      <g class="movement-flag" transform="translate(480 153)"><path d="M0 0v-27" stroke="#392d48" stroke-width="2"/><path d="M1-27l21 6-21 6Z" fill="${flower}"/></g>
-      <g class="movement-walker"><ellipse rx="10" ry="3" fill="#32263e" opacity=".28"/><image width="39" height="53" x="-19.5" y="-52"/></g>
+      <g class="movement-flag" transform="translate(480 ${photo ? 177 : 158})"><path d="M0 0v-27" stroke="#392d48" stroke-width="2"/><path d="M1-27l21 6-21 6Z" fill="${flower}"/></g>
+      <g class="movement-walker"><ellipse rx="11" ry="3.5" fill="#32263e" opacity=".32"/><image width="49" height="63" x="-24.5" y="-61"/></g>
     </svg>`;
   }
 
@@ -89,7 +97,7 @@ window.createMovement = function createMovement(api) {
       }
       const route = host.querySelector(".movement-route");
       const walker = host.querySelector(".movement-walker");
-      const portrait = api.profile() === "tany" ? "tany-stand.png" : "poppy-twirl.png";
+      const portrait = api.profile() === "tany" ? "tany-stand.png" : "poppy-running.webp";
       walker.querySelector("image").setAttribute("href", "public/art/" + portrait);
       let length;
       try { length = route.getTotalLength(); } catch { return; }

@@ -1,0 +1,290 @@
+/* Shared navigation, Today density, and ledger controls for the preview. */
+html[data-theme=poppy] { --ink-3:#736b7b; }
+.nav-subitem { padding-inline-start:24px; font-size:13px; }
+.nav-subitem .ico { width:16px; height:16px; }
+.profile-btn.icon-btn { border:1px solid var(--line); border-radius:9px; width:38px; height:38px; }
+.mobile-nav .is-section { color:var(--accent-strong); background:var(--accent-tint); }
+.page-directory nav { display:grid; gap:6px; margin:15px 0; }
+.page-directory nav a {
+  display:flex; align-items:center; gap:11px; min-height:44px; padding:8px 12px;
+  border:1px solid var(--line); border-radius:8px; color:var(--ink); text-decoration:none;
+}
+.page-directory nav a:is(:hover,[aria-current=page]) { border-color:var(--accent); background:var(--accent-tint); }
+.page-directory .btn { min-height:44px; }
+.settings-row { display:grid; gap:8px; margin-block:14px; }
+.settings-row small { display:block; margin-top:3px; color:var(--ink-2); }
+#settingsModal .modal { display:flex; flex-direction:column; }
+#settingsResetBlock { order:2; border-top:1px solid var(--line); padding-top:12px; }
+#backupStatus { order:1; }
+
+body[data-page=today] .hero.hero-compact .hero-brief { display:flex; flex-flow:row wrap; align-items:center; gap:6px 14px; }
+body[data-page=today] .hero.hero-compact .next-card:not([hidden]) { flex:1 1 165px; width:auto; min-width:0; padding-block:3px; border-top:0; }
+body[data-page=today] .hero.hero-compact .hero-add { max-width:none; min-height:39px; white-space:nowrap; }
+body[data-page=today] .hero.hero-compact .hero-customize { min-height:38px; }
+body[data-page=today] .hero.hero-compact .pose-count { display:none; }
+body[data-page=today] #homeStudio { margin-top:14px; }
+#homeStudio > #homeTrackers { margin:0 0 13px; }
+#homeStudio #homeGrid.home-layout-default > .today-consistency { grid-row:2; }
+#homeStudio #homeGrid .today-consistency { margin-top:0; }
+/* Care today: the arrow on each card opens its own tracker page; the full logging controls stay on Everyday care. */
+#todayCareMirror .care-detail { display:none!important; }
+#todayCareMirror .well-card { position:relative; }
+.today-care-arrow { display:none; }
+#todayCareMirror .today-care-arrow {
+  display:inline-grid; place-items:center; flex:none; width:32px; height:32px; padding:0; margin-inline-start:4px;
+  border:1px solid var(--line-strong, var(--care-border, var(--line))); border-radius:999px; background:var(--surface); color:var(--accent-strong);
+  font:650 15px/1 inherit; cursor:pointer; transition:background .18s ease, border-color .18s ease, transform .18s ease;
+}
+#todayCareMirror .today-care-arrow:hover { background:var(--accent-tint); border-color:var(--accent); transform:translateY(-1px); }
+#todayCareMirror .today-care-arrow:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
+#todayCareMirror .today-care-arrow.is-head { margin-inline-start:auto; }
+#todayCareMirror .today-care-arrow.is-floating { position:absolute; top:10px; right:10px; z-index:2; }
+@media (prefers-reduced-motion: reduce) { #todayCareMirror .today-care-arrow { transition:none; } #todayCareMirror .today-care-arrow:hover { transform:none; } }
+#homeStudio #homeGrid .today-command { grid-column:1/-1; margin:0; color:var(--accent-strong); }
+.today-command > summary { min-height:29px; padding-block:4px; cursor:pointer; font-weight:650; }
+.today-command .home-command { margin-top:7px; }
+#homeSuggestion:empty,#homeStatus:empty { display:none; }
+
+#todayCareMirror[data-compact] #wellnessGrid > :not(:is(.well-water,.well-protein,.well-sleep,.well-weight)) { display:none!important; }
+/* Sleep details live on Everyday care; the dashboard card keeps the dial and Save last night. */
+#todayCareMirror .well-sleep .sleep-options { display:none!important; }
+@media (min-width:1081px) {
+  #todayCareMirror[data-compact] .wellness-grid:has(> .well-weight:not([hidden])) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (min-width:646px) and (max-width:1080px) {
+  #todayCareMirror[data-compact] .wellness-grid:has(> .well-weight:not([hidden])) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+#todayCareMirror[data-compact] .wellness-grid > .well-card { grid-column:auto; }
+#todayCareMirror[data-compact] .well-card { padding:11px 13px; }
+#todayCareMirror[data-compact] .well-card-head { min-height:34px; margin-bottom:4px; }
+#todayCareMirror[data-compact] :is(.well-water,.well-protein) .well-stage { flex:1; }
+#todayCareMirror[data-compact] :is(.well-water,.well-protein) .vessel-readout { gap:3px; }
+#todayCareMirror[data-compact] .care-detail { margin-block:2px; }
+#todayCareMirror[data-compact] .well-quick { margin-block:2px; }
+#todayCareMirror[data-compact] :is(#waterTilt,.body-wrap) { min-height:0; }
+#todayCareMirror[data-compact] .well-sleep .sleep-clock { width:min(100%,130px); }
+.sleep-hand-selectors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+.sleep-hand-selectors .sleep-time-select { justify-content:center; padding-inline:4px; text-align:left; }
+.sleep-hand-selectors .sleep-time-select > .ico { width:13px; height:13px; }
+.sleep-exact-times { font-size:11px; color:var(--ink-soft); }
+.sleep-exact-times summary { cursor:pointer; }
+@media (min-width:1260px) {
+  #todayCareMirror .well-sleep .sleep-body,
+  #wellness .well-sleep .sleep-body { grid-template-columns:minmax(126px,.92fr) minmax(0,1fr); }
+  #todayCareMirror .well-sleep .sleep-clock,
+  #wellness .well-sleep .sleep-clock { max-width:136px; }
+}
+#todayCareMirror .sleep-reading-label { display:block; color:var(--ink-2); font-size:11px; font-weight:700; }
+#todayCareMirror .sleep-readout strong { font-size:clamp(23px,9cqw,33px); }
+.today-care-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-block:10px 2px; }
+.today-care-links:is([hidden],:empty) { display:none; }
+.today-care-link {
+  display:flex; align-items:center; gap:10px; min-width:0; min-height:48px;
+  padding:6px 10px; border:1px solid var(--line); border-radius:8px;
+  background:var(--surface-2); color:var(--ink); text-align:left; cursor:pointer;
+}
+.today-care-link:hover { border-color:var(--accent); background:var(--accent-tint); }
+.today-care-link .ico { flex:none; width:17px; height:17px; color:var(--accent-strong); }
+.today-care-link strong,.today-care-link small { display:block; }
+.today-care-link small { color:var(--ink-2); font-size:11px; }
+.today-care-expand { min-height:36px; margin-top:4px; align-self:start; }
+#todayConsistencyGrid button:focus-visible,#consistencyGrid button:focus-visible { outline:2px solid var(--accent-strong); outline-offset:1px; }
+
+.money-currency-field { display:flex; align-items:center; gap:7px; }
+.money-form h3 { margin:0; color:var(--ink); font:600 22px/1.1 var(--display); }
+.money-form-actions { gap:7px; }
+.money-record-fields { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+.money-record-fields :is(input,select) { width:100%; min-width:0; min-height:40px; padding:6px; border:1px solid var(--field-border); border-radius:7px; background:var(--field-bg); color:var(--ink); font:inherit; }
+.money-record-fields :focus-visible { outline:2px solid var(--accent-strong); outline-offset:1px; }
+.money-record-fields [aria-invalid=true] { border-color:var(--danger); }
+.money-row-amount small { color:var(--ink-2); font-size:10px; }
+.money-row-actions { display:flex; align-items:center; gap:7px; }
+.money-row-actions :is(button,.money-remove) { min-height:34px; margin:0; }
+.money-row-actions .link-btn { padding-inline:6px; }
+#moneyBudgetForm[hidden],#moneyBudgetMeter[hidden],#moneyCancelEdit[hidden] { display:none; }
+.toast.is-on { pointer-events:none; }
+.toast.is-on .toast-undo:not([hidden]) { pointer-events:auto; }
+
+@media (max-width:760px) {
+  body[data-page=today] .hero.hero-compact .hero-brief { gap:5px 9px; }
+  body[data-page=today] .hero.hero-compact .hero-progress { flex:0 1 auto; }
+  body[data-page=today] .hero.hero-compact .next-card:not([hidden]) { flex:1 1 130px; border:0; padding-inline:6px 18px; }
+  .mobile-nav :is(button,a) { min-height:45px; }
+  .mobile-nav a[data-page=notes] span { font-size:clamp(9px,2.65vw,11px); white-space:nowrap; }
+  .profile-btn.icon-btn { width:35px; height:35px; }
+}
+@media (max-width:645px) {
+  #todayCareMirror[data-compact] :is(.well-water,.well-protein) .well-stage { grid-template-columns:minmax(67px,.66fr) minmax(0,1fr); }
+  #todayCareMirror[data-compact] :is(.water-tilt-wrap,.body-wrap) { min-height:0; }
+  #todayCareMirror[data-compact] :is(.glass-btn,.glass-svg) { width:min(100%,87px); }
+  #todayCareMirror[data-compact] .care-plate-photo { max-width:112px; }
+  #todayCareMirror[data-compact] .well-sleep .sleep-inputs { grid-column:1/-1; }
+}
+@media (min-width:820px) and (max-width:1080px) {
+  #todayCareMirror[data-compact] .wellness-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:560px) {
+  .money-row-actions { grid-column:2/-1; justify-self:end; }
+  .money-row-amount small { display:block; }
+  .money-form-actions .btn { width:auto; }
+}
+
+/* Water quick picks: tiny glasses and a bottle with liquid, bubbles and a splash on tap. */
+:is(#wellness,#todayCareMirror) .well-water .well-quick { gap:6px; align-items:stretch; }
+:is(#wellness,#todayCareMirror) .well-water .water-chip {
+  position:relative;
+  isolation:isolate;
+  display:inline-flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:5px;
+  width:auto;
+  height:auto;
+  min-height:36px;
+  padding:3px 10px 3px 5px;
+  overflow:visible;
+  border:1px solid color-mix(in srgb,var(--well-water-ink) 26%,var(--line));
+  border-radius:12px;
+  background:
+    linear-gradient(180deg,#ffffffd1 0%,#ffffff5c 45%,transparent 46%),
+    linear-gradient(145deg,color-mix(in srgb,var(--well-water-3) 46%,#fff),color-mix(in srgb,var(--well-water-1) 24%,#fff));
+  box-shadow:inset 0 1px 0 #fff, 0 2px 4px #2c6e8e1a, 0 7px 12px -9px #2c6e8e66;
+  cursor:pointer;
+  transition:transform 200ms cubic-bezier(.2,.8,.3,1.25),border-color 180ms ease,box-shadow 200ms ease;
+}
+:is(#wellness,#todayCareMirror) .well-water .water-chip::before {
+  content:"";
+  position:absolute;
+  inset:1px;
+  z-index:-1;
+  border-radius:10px;
+  background:linear-gradient(105deg,transparent 34%,#ffffffc2 48%,transparent 62%);
+  background-size:240% 100%;
+  background-position:120% 0;
+  opacity:0;
+  pointer-events:none;
+}
+:is(#wellness,#todayCareMirror) .well-water .water-chip:hover {
+  transform:translateY(-2px) rotate(-.6deg);
+  border-color:var(--well-water-ink);
+  box-shadow:inset 0 1px 0 #fff, 0 3px 6px #2c6e8e24, 0 10px 16px -10px #2c6e8e80;
+}
+:is(#wellness,#todayCareMirror) .well-water .water-chip:active { transform:translateY(0) scale(.97); }
+:is(#wellness,#todayCareMirror) .well-water .water-chip:focus-visible { outline:2px solid var(--accent-strong); outline-offset:3px; }
+:is(#wellness,#todayCareMirror) .well-water .water-chip-art {
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:27px;
+  height:30px;
+  transition:transform 220ms cubic-bezier(.2,.8,.3,1.3);
+}
+:is(#wellness,#todayCareMirror) .well-water .water-chip-art svg { display:block; width:100%; height:100%; overflow:visible; }
+:is(#wellness,#todayCareMirror) .well-water .water-chip:hover .water-chip-art { transform:rotate(-5deg) translateY(-1px) scale(1.05); }
+:is(#wellness,#todayCareMirror) .water-chip .wc-shadow { fill:#2c5f7c; opacity:.2; }
+:is(#wellness,#todayCareMirror) .water-chip .wc-glass { fill:#ffffffb8; stroke:#7d9ab1; stroke-width:.85; stroke-linejoin:round; }
+:is(#wellness,#todayCareMirror) .water-chip .wc-water { fill:var(--well-water-1); stroke:var(--well-water-2); stroke-width:.55; stroke-linejoin:round; }
+:is(#wellness,#todayCareMirror) .water-chip .wc-surface { fill:var(--well-water-3); }
+:is(#wellness,#todayCareMirror) .water-chip .wc-shine { fill:none; stroke:#fff; stroke-width:1.5; stroke-linecap:round; opacity:.8; }
+:is(#wellness,#todayCareMirror) .water-chip .wc-bubble { fill:#fff; opacity:.75; transform-box:fill-box; transform-origin:center; }
+:is(#wellness,#todayCareMirror) .water-chip .wc-cap { fill:var(--well-water-2); }
+:is(#wellness,#todayCareMirror) .water-chip .wc-label { fill:#fff; opacity:.78; }
+:is(#wellness,#todayCareMirror) .well-water .water-chip-text {
+  position:relative;
+  z-index:1;
+  display:block;
+  color:color-mix(in srgb,var(--well-water-ink) 82%,#0e2a3d);
+  font-size:11.5px;
+  font-weight:700;
+  line-height:1.05;
+  letter-spacing:.005em;
+  white-space:nowrap;
+}
+:is(#wellness,#todayCareMirror) .water-chip-splash { position:absolute; left:7px; top:-3px; z-index:2; width:32px; height:32px; pointer-events:none; }
+:is(#wellness,#todayCareMirror) .water-chip-splash i {
+  position:absolute;
+  left:11px;
+  top:11px;
+  width:4px;
+  height:6px;
+  border-radius:70% 70% 55% 55% / 80% 80% 35% 35%;
+  background:linear-gradient(180deg,#e8faff,var(--well-water-1));
+  opacity:0;
+  transform:scale(.4);
+}
+:is(#wellness,#todayCareMirror) .water-chip-splash i:nth-child(1) { --dx:-9px; --dy:-8px; }
+:is(#wellness,#todayCareMirror) .water-chip-splash i:nth-child(2) { --dx:5px; --dy:-11px; width:3px; height:5px; }
+:is(#wellness,#todayCareMirror) .water-chip-splash i:nth-child(3) { --dx:11px; --dy:-4px; width:3px; height:4px; }
+:is(#wellness,#todayCareMirror) .water-chip.is-pouring { animation:waterChipTap 560ms cubic-bezier(.2,.75,.3,1.1); border-color:var(--well-water-ink); }
+:is(#wellness,#todayCareMirror) .water-chip.is-pouring::before { opacity:1; animation:waterChipSheen 640ms ease-out; }
+:is(#wellness,#todayCareMirror) .water-chip.is-pouring .water-chip-splash i { animation:waterChipDrop 600ms ease-out both; }
+:is(#wellness,#todayCareMirror) .water-chip.is-pouring .water-chip-splash i:nth-child(2) { animation-delay:45ms; }
+:is(#wellness,#todayCareMirror) .water-chip.is-pouring .water-chip-splash i:nth-child(3) { animation-delay:90ms; }
+:is(#wellness,#todayCareMirror) .water-chip:is(:hover,.is-pouring) .wc-bubble { animation:waterChipFizz 1.2s ease-in-out infinite; }
+:is(#wellness,#todayCareMirror) .water-chip:is(:hover,.is-pouring) .wc-bubble:nth-of-type(2) { animation-delay:.3s; animation-duration:1.45s; }
+:is(#wellness,#todayCareMirror) .water-chip:is(:hover,.is-pouring) .wc-bubble:nth-of-type(3) { animation-delay:.55s; animation-duration:1.3s; }
+@keyframes waterChipTap {
+  0% { transform:translateY(0) rotate(0) scale(1); }
+  22% { transform:translateY(-4px) rotate(-2deg) scale(1.04); }
+  52% { transform:translateY(1px) rotate(1.2deg) scale(.98); }
+  76% { transform:translateY(-1px) rotate(-.5deg) scale(1.01); }
+  100% { transform:translateY(0) rotate(0) scale(1); }
+}
+@keyframes waterChipSheen {
+  0% { opacity:0; background-position:130% 0; }
+  25% { opacity:1; }
+  100% { opacity:0; background-position:-70% 0; }
+}
+@keyframes waterChipDrop {
+  0% { opacity:0; transform:translate(0,0) scale(.35) rotate(0); }
+  18% { opacity:1; }
+  100% { opacity:0; transform:translate(var(--dx),var(--dy)) scale(.95) rotate(28deg); }
+}
+@keyframes waterChipFizz {
+  0% { transform:translateY(2px) scale(.7); opacity:0; }
+  40% { opacity:.95; }
+  100% { transform:translateY(-7px) scale(1.05); opacity:0; }
+}
+#todayCareMirror[data-compact] .well-water .well-quick { gap:5px; }
+#todayCareMirror[data-compact] .well-water .water-chip { min-height:33px; padding:2px 8px 2px 4px; gap:4px; border-radius:11px; }
+#todayCareMirror[data-compact] .well-water .water-chip-art { width:24px; height:27px; }
+#todayCareMirror[data-compact] .well-water .water-chip-text { font-size:11px; }
+@media (prefers-reduced-motion:reduce) {
+  :is(#wellness,#todayCareMirror) .well-water .water-chip,
+  :is(#wellness,#todayCareMirror) .well-water .water-chip::before,
+  :is(#wellness,#todayCareMirror) .well-water .water-chip-art,
+  :is(#wellness,#todayCareMirror) .water-chip-splash i,
+  :is(#wellness,#todayCareMirror) .water-chip .wc-bubble { animation:none!important; transition:none!important; }
+}
+
+/* Water undo: the last few water changes can be stepped back from the card itself. */
+:is(#wellness,#todayCareMirror) .well-undo {
+  display:inline-flex; align-items:center; gap:4px; align-self:flex-start;
+  min-height:28px; margin-top:2px; padding:2px 9px 2px 7px;
+  border:1px solid color-mix(in srgb,var(--well-water-ink) 30%,var(--line));
+  border-radius:999px; background:color-mix(in srgb,var(--well-water-3) 38%,#fff);
+  color:var(--well-water-ink); font-size:11.5px; font-weight:700; line-height:1;
+  cursor:pointer; transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+:is(#wellness,#todayCareMirror) .well-undo .ico { width:13px; height:13px; }
+:is(#wellness,#todayCareMirror) .well-undo:hover { background:var(--well-water-3); border-color:var(--well-water-ink); }
+:is(#wellness,#todayCareMirror) .well-undo:active { transform:scale(.96); }
+:is(#wellness,#todayCareMirror) .well-undo:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
+#todayCareMirror[data-compact] .well-undo { min-height:26px; font-size:11px; padding:2px 8px 2px 6px; }
+@media (prefers-reduced-motion:reduce) {
+  :is(#wellness,#todayCareMirror) .well-undo { transition:none!important; }
+}
+
+/* Today's food card is just the plate; the full calorie/protein tracker stays on Everyday care. */
+#todayCareMirror[data-compact] .well-protein #proteinEyebrow,
+#todayCareMirror[data-compact] .well-protein .well-pct,
+#todayCareMirror[data-compact] .well-protein .vessel-readout { display:none!important; }
+#todayCareMirror[data-compact] .well-protein .well-card-head { margin-bottom:0; }
+#todayCareMirror[data-compact] .well-protein .well-stage { display:flex; align-items:center; justify-content:center; flex:1; gap:0; padding:2px 0 4px; }
+#todayCareMirror[data-compact] .well-protein .body-wrap { flex:1; width:100%; min-height:0; display:grid; place-items:center; }
+#todayCareMirror[data-compact] .well-protein .care-plate-photo { width:min(100%,184px); max-width:184px; margin:0 auto; }
+
+/* Keep Today's Body Progress card to the scale; the reading prompt and page link stay on Body Progress. */
+#todayCareMirror #bpQuickInsight,
+#todayCareMirror .well-weight .link-btn[data-bp-action="open"],
+#todayCareMirror #bpQuickStatus:empty { display:none!important; }

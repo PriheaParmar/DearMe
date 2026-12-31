@@ -3901,22 +3901,56 @@ html[data-theme="tany"] .hero.hero-compact .char-main {
 .planner-status:empty { display: none; }
 .planner-conflict { margin: 7px 0 0; color: var(--danger); font-size: 12px; }
 
-/* The consistency grid follows the planner's dates and active profile. */
-.consistency { margin-top: 14px; padding: clamp(10px, 2vw, 16px); border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
-.consistency-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin-bottom: 10px; }
-.consistency-head h3 { margin: 0; font: var(--display-weight) 22px/1.15 var(--display); }
-.consistency-head span, .consistency-legend { color: var(--ink-2); font-size: 12px; }
-.consistency-grid { display: grid; grid-auto-flow: column; grid-template-columns: repeat(16, minmax(0, 19px)); grid-template-rows: repeat(7, auto); gap: clamp(2px, .55vw, 5px); max-width: 384px; padding: 3px; }
-.consistency-grid button, .consistency-future, .consistency-legend i { aspect-ratio: 1; border-radius: 3px; }
+/* Year-long consistency heatmap that follows the planner's dates and active profile. */
+.consistency { min-width: 0; margin-top: 14px; padding: clamp(12px, 2vw, 20px); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.consistency-bar { --heat-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%232b1546' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+html[data-theme=tany] .consistency-bar { --heat-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='%23e8eef6' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.consistency-bar :is(h2, h3) { margin: 0; font: 600 clamp(19px, 2.1vw, 26px)/1.15 var(--display); letter-spacing: -.015em; color: var(--accent-strong); }
+.consistency-filter { justify-self: center; display: block; min-width: 0; }
+.consistency-filter select {
+  appearance: none; -webkit-appearance: none; min-width: 136px; height: 34px; padding: 0 34px 0 16px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); border-radius: 999px; background-color: color-mix(in srgb, var(--accent-tint) 72%, var(--surface));
+  background-image: var(--heat-chevron);
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 11px 7px;
+  color: var(--ink); font: 600 13px/1 inherit;
+}
+/* The Today dashboard lives inside .home-shell, whose generic select rule is more specific than the pill above. */
+#homeStudio .consistency-filter select { width: auto; max-width: 100%; height: 34px; padding: 0 34px 0 16px; border-color: color-mix(in srgb, var(--accent) 20%, transparent); background-color: color-mix(in srgb, var(--accent-tint) 84%, var(--surface)); background-image: var(--heat-chevron); background-repeat: no-repeat; background-position: right 14px center; background-size: 11px 7px; }
+.consistency-filter select:focus-visible, .consistency-year button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.consistency-year { justify-self: end; display: inline-flex; align-items: center; gap: 2px; }
+.consistency-year button { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--accent-strong); font: 600 18px/1 inherit; cursor: pointer; }
+.consistency-year button:hover:not(:disabled) { background: var(--accent-tint); color: var(--accent-strong); }
+.consistency-year button:disabled { opacity: .32; cursor: default; }
+.consistency-year output { min-width: 42px; text-align: center; font: 650 14px/1 inherit; letter-spacing: .01em; color: var(--accent-strong); font-variant-numeric: tabular-nums; }
+.consistency-board { --heat-gap: clamp(2px, .34vw, 4px); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 7px; }
+.consistency-days { grid-column: 1; grid-row: 1; align-self: stretch; display: grid; grid-template-rows: repeat(7, 1fr); row-gap: var(--heat-gap); padding-top: 15px; font-size: 10px; line-height: 1; color: var(--ink-3, var(--ink-2)); }
+.consistency-days span { display: flex; align-items: center; }
+.consistency-scroll { grid-column: 2; grid-row: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 1px 2px 3px 1px; margin: -1px -2px -3px -1px; }
+.consistency-months { display: grid; grid-template-columns: repeat(var(--cols, 53), minmax(0, 1fr)); column-gap: var(--heat-gap); min-width: 0; margin-bottom: 5px; font-size: 10px; line-height: 1; color: var(--ink-3, var(--ink-2)); }
+.consistency-month { white-space: nowrap; overflow: visible; }
+.consistency-grid { --cols: 53; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(7, auto); gap: var(--heat-gap); width: 100%; min-width: 0; padding: 0; }
+.consistency-grid button, .consistency-future, .consistency-blank, .consistency-legend i { aspect-ratio: 1; border-radius: 3px; }
+.consistency-grid button { padding: 0; border: 0; cursor: pointer; transition: transform .14s ease, outline-color .14s; }
+.consistency-grid button:hover { outline: 2px solid var(--accent-strong); outline-offset: 1px; transform: scale(1.08); }
+.consistency-grid button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.consistency-blank { visibility: hidden; }
 .consistency [data-level] { background: var(--surface-3); }
-.consistency [data-level="1"] { background: color-mix(in srgb, var(--accent) 31%, var(--surface)); }
-.consistency [data-level="2"] { background: color-mix(in srgb, var(--accent) 54%, var(--surface)); }
+.consistency [data-level="1"] { background: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
+.consistency [data-level="2"] { background: color-mix(in srgb, var(--accent) 50%, var(--surface)); }
 .consistency [data-level="3"] { background: var(--accent); }
 .consistency [data-level="4"] { background: var(--accent-strong); }
-.consistency-grid button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--ink); }
-.consistency-grid button:hover { outline: 1px solid var(--accent-strong); outline-offset: 1px; }
-.consistency-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
-.consistency-legend i { width: 11px; }
+.consistency-future { background: transparent; border: 1px dashed color-mix(in srgb, var(--accent) 36%, var(--surface)); box-sizing: border-box; }
+.consistency-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 10px; }
+.consistency-day { margin: 0; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.consistency-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--ink-2); font-size: 11px; }
+.consistency-legend i { width: 11px; height: 11px; flex: none; }
+@media (max-width: 640px) {
+  .consistency-months, .consistency-grid { min-width: 520px; }
+}
+@media (max-width: 520px) {
+  .consistency-bar { grid-template-columns: minmax(0, 1fr) auto; }
+  .consistency-filter { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+}
 
 /* Keep the overview focused on plans and everyday actions. */
 .sidebar-fill .promise,

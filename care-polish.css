@@ -1,0 +1,321 @@
+/* Everyday Care preview, scoped to the existing trackers. */
+:is(#wellness,#todayCareMirror) { --care-border:color-mix(in srgb,var(--accent) 19%,var(--line)); --care-paint:var(--surface); }
+:is(#wellness,#todayCareMirror) .wellness-head { margin-bottom:13px; gap:12px; }
+#wellnessTitle { font:550 clamp(30px,3.3vw,45px)/1.04 var(--display); letter-spacing:-.036em; }
+:is(#wellness,#todayCareMirror) .wellness-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; align-items:start; }
+:is(#wellness,#todayCareMirror) .well-card { container-type:inline-size; min-height:0; min-width:0; padding:13px 15px; border:1px solid var(--care-border); border-radius:11px; background-color:var(--care-paint); box-shadow:0 8px 17px #38243e0b; }
+:is(#wellness,#todayCareMirror) .well-card[hidden] { display:none!important; }
+:is(#wellness,#todayCareMirror) .well-card[data-size=expanded] { grid-column:span 2; }
+:is(#wellness,#todayCareMirror) .well-card-head { margin-bottom:7px; min-height:36px; }
+:is(#wellness,#todayCareMirror) .well-title h3,:is(#wellness,#todayCareMirror) #moveTitle,:is(#wellness,#todayCareMirror) .period-title { font:550 clamp(19px,2vw,26px)/1.12 var(--display); letter-spacing:-.021em; }
+:is(#wellness,#todayCareMirror) .well-title .eyebrow { margin-bottom:1px; }
+:is(#wellness,#todayCareMirror) .well-pct,:is(#wellness,#todayCareMirror) .well-status,:is(#wellness,#todayCareMirror) .body-particles,:is(#wellness,#todayCareMirror) #moodMiniWeek,:is(#wellness,#todayCareMirror) .bp-card #bpMini { display:none; }
+:is(#wellness,#todayCareMirror) .well-foot { min-height:0; margin-top:5px; padding:5px 0; font-size:12px; }
+:is(#wellness,#todayCareMirror) .well-quick { gap:5px; margin:5px 0; }
+:is(#wellness,#todayCareMirror) .well-log { display:block; margin-top:2px; }
+:is(#wellness,#todayCareMirror) .well-log summary,:is(#wellness,#todayCareMirror) .care-detail > summary,:is(#wellness,#todayCareMirror) .mood-details summary,:is(#wellness,#todayCareMirror) .sleep-options summary { color:var(--accent-strong); cursor:pointer; font-weight:720; font-size:12px; }
+:is(#wellness,#todayCareMirror) .care-detail { margin:6px 0; min-width:0; }
+:is(#wellness,#todayCareMirror) .care-detail > summary { padding-block:4px; }
+:is(#wellness,#todayCareMirror) .care-detail[open] > summary { margin-bottom:6px; }
+:is(#wellness,#todayCareMirror) :is(button,input,select,summary):focus-visible { outline:2px solid var(--accent-strong); outline-offset:3px; }
+:is(#wellness,#todayCareMirror) :is(.chip-btn,.tag-btn,.basic-btn) { box-shadow:inset 0 1px 0 #fff8; transition:background 180ms ease,transform 180ms ease; }
+:is(#wellness,#todayCareMirror) :is(.chip-btn,.tag-btn,.basic-btn):hover { transform:translateY(-1px); }
+:is(#wellness,#todayCareMirror) :is(.well-water,.well-protein) .well-stage { grid-template-columns:minmax(78px,.66fr) minmax(0,1fr); gap:9px; padding:2px 0; align-items:center; }
+:is(#wellness,#todayCareMirror) .well-water { background-image:radial-gradient(ellipse at 17% 40%,#d0e6e9a9,transparent 68%); }
+:is(#wellness,#todayCareMirror) .well-water .glass-svg { width:min(100%,109px); filter:drop-shadow(1px 5px 5px #4e78872d); }
+:is(#wellness,#todayCareMirror) .well-protein { background-image:radial-gradient(ellipse at 17% 38%,#efddc9a6,transparent 71%); }
+:is(#wellness,#todayCareMirror) .body-wrap { position:relative; width:100%; height:auto; min-height:90px; display:grid; align-items:center; }
+:is(#wellness,#todayCareMirror) .care-plate { display:block; width:100%; max-width:136px; height:auto; filter:drop-shadow(0 4px 5px #4d3b3629); }
+:is(#wellness,#todayCareMirror) .care-plate > g { transition:opacity .35s; }
+:is(#wellness,#todayCareMirror) .body-wrap .body-figure { position:absolute; width:39px; height:55px; right:1px; bottom:0; filter:drop-shadow(0 2px 2px #432b2930); }
+:is(#wellness,#todayCareMirror) .well-figure { margin:0; }
+:is(#wellness,#todayCareMirror) .well-figure strong,:is(#wellness,#todayCareMirror) .sleep-readout strong { font-size:clamp(23px,3.1vw,38px); }
+:is(#wellness,#todayCareMirror) .well-sleep { background-image:radial-gradient(ellipse at 15% 38%,#ddd4e9ab,transparent 68%); }
+:is(#wellness,#todayCareMirror) .well-sleep .sleep-body { grid-template-columns:minmax(84px,.94fr) minmax(0,1fr); gap:8px 10px; align-items:center; padding-block:1px; }
+:is(#wellness,#todayCareMirror) .sleep-clock {
+  --clock-case-light:#6d6485;
+  --clock-case-mid:#39334d;
+  --clock-case-dark:#211e30;
+  --clock-face-light:#42405e;
+  --clock-face-mid:#252538;
+  --clock-bed:#dec2ff;
+  --clock-wake:#f4ce97;
+  width:min(100%,138px);
+  max-width:138px;
+  isolation:isolate;
+  filter:drop-shadow(0 6px 5px #30203348);
+}
+html[data-theme=tany] .sleep-clock {
+  --clock-case-light:#637f9b;
+  --clock-case-mid:#354861;
+  --clock-case-dark:#1c293c;
+  --clock-face-light:#3c516e;
+  --clock-face-mid:#202c41;
+  --clock-bed:#bdd7ff;
+}
+.dial-case-base { fill:#161522; }
+.dial-case-shell { fill:url(#sleepCase); stroke:#fff4; stroke-width:.7; }
+.sleep-clock .dial-bezel { fill:#141423; stroke:#fff3; stroke-width:.7; }
+.sleep-clock .dial-face { fill:url(#sleepNightFace); stroke:none; }
+.sleep-clock .dial-track { stroke:#b8b8d140; }
+.sleep-clock .dial-arc { stroke:var(--clock-bed); stroke-width:2; stroke-opacity:.64; }
+.sleep-clock .dial-ticks line { stroke:#e4def4; }
+.sleep-clock .dial-tick-half { stroke-width:.43; stroke-opacity:.48; }
+.sleep-clock .dial-numbers { fill:#faf1ed; font-family:var(--display); font-size:8px; font-weight:650; }
+.dial-hand-bed { --clock-hand:var(--clock-bed); }
+.dial-hand-wake { --clock-hand:var(--clock-wake); }
+.sleep-clock .dial-hand line { stroke:var(--clock-hand); }
+.dial-needle { fill:var(--clock-hand); filter:drop-shadow(.5px 1px .65px #14131d88); }
+.sleep-clock .handle-knob { fill:#262638; stroke:var(--clock-hand); }
+.dial-handle-mark { fill:var(--clock-hand); pointer-events:none; }
+.dial-hand.is-selected .handle-knob { r:5.7; stroke-width:2; filter:drop-shadow(0 0 3px var(--clock-hand)); }
+.dial-hand.is-selected .dial-needle { stroke:#fff8; stroke-width:.6; paint-order:stroke fill; }
+.sleep-clock .dial-hub { fill:#e5e4f3; stroke:#25273c; }
+.dial-glass-shine { fill:none; stroke:#e5e7ff; stroke-width:.9; stroke-linecap:round; opacity:.32; pointer-events:none; }
+.sleep-clock-touch {
+  position:absolute;
+  inset:50% auto auto 50%;
+  transform:translate(-50%,-50%);
+  width:28px;
+  height:28px;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:50%;
+  background:transparent;
+  cursor:pointer;
+}
+.sleep-clock-touch:is(:hover,:focus-visible) { border-color:#ffffff75; background:#ffffff1f; }
+.sleep-clock-touch::after {
+  content:"";
+  position:absolute;
+  inset:7px;
+  border:1px solid #ffffff33;
+  border-radius:50%;
+}
+.sleep-clock.is-dragging .dial-hand:focus .handle-knob {
+  stroke-width:2.5;
+  filter:drop-shadow(0 0 2px var(--accent));
+}
+:is(#wellness,#todayCareMirror) .well-sleep .sleep-inputs {
+  grid-column:1/-1;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));
+  gap:7px;
+}
+:is(#wellness,#todayCareMirror) .sleep-inputs input { padding-inline:8px; }
+.sleep-time-select {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  padding:5px 9px;
+  border:1px solid var(--field-border);
+  border-radius:7px;
+  background:var(--field-bg);
+  color:var(--ink-2);
+  text-align:left;
+  cursor:pointer;
+}
+.sleep-time-select > .ico { flex:none; width:16px; height:16px; color:var(--accent-strong); }
+.sleep-time-select[data-sleep-select=wake] > .ico { color:var(--well-water-ink); }
+.sleep-time-select > span { display:grid; font-size:11px; }
+.sleep-time-select strong { color:var(--ink); font:650 12px var(--font-time); white-space:nowrap; }
+.sleep-time-select:is(:hover,[aria-pressed=true]) { border-color:var(--accent); }
+.sleep-time-select[aria-pressed=true] { background:var(--accent-tint); }
+:is(#wellness,#todayCareMirror) .sleep-field { min-width:0; }
+:is(#wellness,#todayCareMirror) .sleep-field input { min-width:0; width:100%; }
+:is(#wellness,#todayCareMirror) .sleep-more { padding-block:3px; }
+:is(#wellness,#todayCareMirror) .well-mood { background-image:radial-gradient(ellipse at 15% 33%,#e7d6eda6,transparent 72%); }
+:is(#wellness,#todayCareMirror) .mood-stage { display:grid; grid-template-columns:auto minmax(0,1fr); gap:7px; min-height:0; padding-block:0; align-items:center; }
+:is(#wellness,#todayCareMirror) .mood-hero { min-width:0; }
+:is(#wellness,#todayCareMirror) .mood-face-lg { width:64px; height:64px; }
+:is(#wellness,#todayCareMirror) .mood-picker { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; }
+:is(#wellness,#todayCareMirror) .mood-picker .mood-face { width:clamp(23px,8cqw,39px); height:clamp(23px,8cqw,39px); }
+:is(#wellness,#todayCareMirror) .mood-name { white-space:normal; line-height:1.1; font-size:10px; }
+:is(#wellness,#todayCareMirror) .mood-quick-meta { padding:0; }
+:is(#wellness,#todayCareMirror) .mood-quick-meta #moodQuickSuggestion { margin:4px 0; font-size:12px; }
+:is(#wellness,#todayCareMirror) .mood-more { margin-top:7px; }
+:is(#wellness,#todayCareMirror) .movement-scene { min-height:0; height:113px; box-shadow:inset 0 0 0 1px #fff4; }
+:is(#wellness,#todayCareMirror) .movement-open { padding:0; gap:6px; }
+:is(#wellness,#todayCareMirror) .well-move { background-image:radial-gradient(ellipse at 75% 50%,#dce9d9bd,transparent 75%); }
+:is(#wellness,#todayCareMirror) .movement-card #movementQuick { margin-top:6px; }
+:is(#wellness,#todayCareMirror) .basics-list { align-content:start; gap:7px; padding:2px 0 4px; }
+:is(#wellness,#todayCareMirror) .basic-btn { min-height:50px; border:1px solid var(--care-border); border-radius:8px; background:linear-gradient(150deg,#fdf7ef,var(--surface)); }
+:is(#wellness,#todayCareMirror) .basic-btn > .ico { width:25px; height:25px; padding:5px; border-radius:8px; box-sizing:content-box; color:var(--accent-strong); background:linear-gradient(145deg,#e9dac7,#d7bdd3); filter:drop-shadow(1px 3px 2px #56374926); }
+:is(#wellness,#todayCareMirror) .basic-btn.is-done > .ico { color:#254a39; background:linear-gradient(145deg,#d8e8ca,#94b39b); }
+:is(#wellness,#todayCareMirror) .basic-art {
+  flex:none;
+  width:clamp(30px,7cqw,42px);
+  height:clamp(30px,7cqw,42px);
+  object-fit:contain;
+  filter:drop-shadow(0 2px 2px #3a273827);
+}
+:is(#wellness,#todayCareMirror) .care-map { display:flex; align-items:center; justify-content:center; gap:10px; min-height:106px; background:radial-gradient(ellipse at center,#e6d6d3a9,transparent 74%); }
+:is(#wellness,#todayCareMirror) .care-map-body {
+  position:relative;
+  flex:none;
+  height:clamp(136px,47cqw,158px);
+  aspect-ratio:.59;
+}
+:is(#wellness,#todayCareMirror) .care-map-figure {
+  display:block;
+  width:100%;
+  height:100%;
+  padding-block:3px;
+  object-fit:contain;
+  filter:drop-shadow(0 4px 3px #4b32452e);
+}
+.care-map-spot {
+  position:absolute;
+  left:var(--spot-x);
+  top:var(--spot-y);
+  transform:translate(-50%,-50%);
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  cursor:pointer;
+}
+.care-map-spot[data-spot=head] { --spot-x:52%; --spot-y:21%; --glow-width:54px; --glow-height:49px; }
+.care-map-spot[data-spot=belly] { --spot-x:55%; --spot-y:54%; --glow-width:43px; --glow-height:32px; }
+.care-map-spot[data-spot=muscles] { --spot-x:86%; --spot-y:38%; --glow-width:24px; --glow-height:42px; --glow-tilt:28deg; }
+html[data-theme=tany] .care-map-spot[data-spot=muscles] { --spot-x:90%; --spot-y:14%; }
+.care-map-spot::before {
+  content:"";
+  z-index:1;
+  width:5px;
+  height:5px;
+  border:1px solid #fffc;
+  border-radius:50%;
+  background:color-mix(in srgb,var(--accent-strong) 56%,transparent);
+  transition:background 160ms ease;
+}
+.care-map-spot:is(:hover,:focus-visible,[aria-pressed=true])::before {
+  background:var(--accent-strong);
+}
+.care-map-spot::after {
+  content:"";
+  position:absolute;
+  width:var(--glow-width);
+  height:var(--glow-height);
+  border-radius:50%;
+  transform:rotate(var(--glow-tilt,0deg));
+  background:radial-gradient(ellipse, color-mix(in srgb,var(--accent) 58%,white) 0%, color-mix(in srgb,var(--accent) 42%,transparent) 56%, transparent 78%);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 180ms ease;
+}
+.care-map-spot[aria-pressed=true]::after { opacity:.85; }
+:is(#wellness,#todayCareMirror) .care-map-actions { display:grid; gap:4px; }
+:is(#wellness,#todayCareMirror) .care-map-actions button { color:var(--ink); background:var(--surface); border:1px solid var(--care-border); border-radius:6px; padding:3px 7px; text-align:left; font-size:11px; cursor:pointer; }
+:is(#wellness,#todayCareMirror) .care-map-actions button[aria-pressed=true] { background:var(--accent-tint); color:var(--accent-strong); border-color:var(--accent); }
+:is(#wellness,#todayCareMirror) .bp-card .bp-quick { grid-template-columns:minmax(0,1fr); gap:5px; margin:0; }
+:is(#wellness,#todayCareMirror) .bp-card .bp-scale { max-width:410px; min-height:95px; background:linear-gradient(150deg,#3d3c4c,#181621 70%); }
+:is(#wellness,#todayCareMirror) .period-card { margin-top:13px; background-image:radial-gradient(ellipse at 60% 65%,#e3ead6bb,transparent 68%); }
+:is(#wellness,#todayCareMirror) .period-heading { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:0 0 6px; }
+:is(#wellness,#todayCareMirror) .period-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; max-width:600px; padding:3px 0; }
+:is(#wellness,#todayCareMirror) .period-week button { border-color:#c8d3bc; background:linear-gradient(140deg,#fbfaf0,#e4ebd8); color:#343c32; min-width:0; padding:4px 0; }
+:is(#wellness,#todayCareMirror) .period-week button span { display:block; width:12px; height:12px; margin:1px auto 0; font-size:0; background:#a6b795; border-radius:90% 0 90% 0; transform:rotate(-23deg); }
+:is(#wellness,#todayCareMirror) .period-week button.is-logged span { background:#974e68; border-radius:50%; transform:none; box-shadow:0 -4px 0 -1px #ce97a7,4px 0 0 -1px #ce97a7,0 4px 0 -1px #ce97a7,-4px 0 0 -1px #ce97a7; }
+:is(#wellness,#todayCareMirror) .period-week button[aria-pressed=true] { border-color:#816552; box-shadow:inset 0 0 0 1px #816552; }
+@media (min-width:761px) { body[data-page=care] .sidebar { height:100dvh; max-height:100dvh; } }
+@media (max-width:1080px) { :is(#wellness,#todayCareMirror) .wellness-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:645px) { :is(#wellness,#todayCareMirror) .wellness-grid { grid-template-columns:minmax(0,1fr); gap:10px; } :is(#wellness,#todayCareMirror) .well-card[data-size=expanded] { grid-column:auto; } }
+@container (max-width:265px) {
+ :is(#wellness,#todayCareMirror) .well-card .mood-stage { grid-template-columns:minmax(0,1fr); }
+ :is(#wellness,#todayCareMirror) .well-card .mood-hero { display:none; }
+}
+@media (prefers-reduced-motion:reduce) { :is(#wellness,#todayCareMirror) * { transition:none!important; animation:none!important; } }
+html.gentle-motion :is(#wellness,#todayCareMirror) * { transition:none!important; animation:none!important; }
+:is(#wellness,#todayCareMirror) .period-heading::after { content:none; }
+
+/* Keep the three standard Care Today cards aligned without fixed heights. */
+@media (min-width:1081px) {
+  #todayCareMirror .wellness-grid > :is(.well-water,.well-protein,.well-sleep):not([data-size=expanded]) {
+    align-self:stretch;
+  }
+  #todayCareMirror :is(.well-water,.well-protein,.well-sleep):not([data-size=expanded]) > .well-card-head {
+    min-height:46px;
+    align-items:center;
+    margin-bottom:7px;
+  }
+  #todayCareMirror :is(.well-water,.well-protein):not([data-size=expanded]) .well-stage {
+    grid-template-columns:minmax(78px,.75fr) minmax(0,1fr);
+    align-items:center;
+    gap:10px;
+  }
+  #todayCareMirror .sleep-more { flex-flow:row wrap; align-items:center; gap:6px; padding:4px 0 0; }
+  #todayCareMirror :is(#waterTilt,.body-wrap,#sleepClock) { align-self:center; }
+}
+
+#todayCareMirror .well-mood .mood-stage { grid-template-columns:minmax(0,1fr); }
+#todayCareMirror .mood-picker { max-width:none; }
+#todayCareMirror .well-mood .mood-more {
+  flex-flow:row wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px 10px;
+  padding-block:6px;
+}
+#todayCareMirror .mood-details:not([open]) > summary { margin:0; }
+#todayCareMirror .mood-details[open] { flex-basis:100%; }
+#todayCareMirror .mood-save-row { margin-inline-start:auto; }
+#todayCareMirror #moodOpen { justify-self:start; }
+#todayCareMirror .well-move .movement-scene { height:auto; }
+
+#todayCareMirror .bp-card .bp-scale {
+  --scale-top:#50485a;
+  --scale-base:#211c2a;
+  min-height:clamp(164px,66cqw,224px);
+  position:relative;
+  grid-template-rows:auto auto 1fr auto;
+  align-content:stretch;
+  gap:6px;
+  padding:14px 12px 12px;
+  background:linear-gradient(156deg,#ffffff18,transparent 48%),linear-gradient(155deg,var(--scale-top),var(--scale-base) 77%);
+}
+html[data-theme=tany] #todayCareMirror .bp-card .bp-scale {
+  --scale-top:#3b4d6a;
+  --scale-base:#172335;
+}
+#todayCareMirror .bp-scale strong {
+  min-width:min(100%,132px);
+  background:linear-gradient(160deg,#222e31,#12151c 63%);
+  box-shadow:inset 0 2px 5px #0007;
+}
+#todayCareMirror .bp-scale::after {
+  content:"";
+  grid-row:3;
+  width:min(80%,190px);
+  min-height:34px;
+  margin-block:3px;
+  background:
+    repeating-linear-gradient(0deg,#ffffff1c 0 1px,#ffffff07 1px 4px) left / 42% 100% no-repeat,
+    repeating-linear-gradient(0deg,#ffffff1c 0 1px,#ffffff07 1px 4px) right / 42% 100% no-repeat;
+  border-radius:7px;
+  pointer-events:none;
+}
+
+/* Keep Movement wide beside Body Progress in Care Today. */
+@media (min-width:646px) {
+  #todayCareMirror .well-weight[data-size=expanded]:has(+ .well-move[data-size=normal]:not([hidden])) {
+    grid-column:span 1;
+  }
+  #todayCareMirror .well-weight[data-size=expanded]:not([hidden]) + .well-move[data-size=normal] {
+    grid-column:span 2;
+  }
+}
+
+#todayCareMirror .well-weight[data-size=expanded]:not([hidden]) + .well-move[data-size=normal] .movement-scene {
+  position:relative;
+  width:100%;
+  aspect-ratio:2.65;
+  max-height:270px;
+}
+#todayCareMirror .well-weight[data-size=expanded]:not([hidden]) + .well-move[data-size=normal] .movement-scene svg {
+  position:absolute;
+  inset:auto 0 0;
+}

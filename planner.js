@@ -45,6 +45,8 @@
     let suppressClick = false;
     let lastTimelineClick = { id: "", at: 0 };
     let quickDurationOverride = null;
+    let quickEdits = null;
+    let rebalancePreview = null;
     let firedReminders = new Set();
     let alertsBusy = false;
     let tickCount = 0;
@@ -157,45 +159,61 @@
     }
 
     /* ---------- Energy & smart placement ---------- */
-    function energyAt(minute) {
-      const h = (((minute % 1440) + 1440) % 1440) / 60;
-      if (h >= 9 && h < 12) return "high";
-      if (h >= 13 && h < 15) return "low";
-      if (h >= 20 || h < 6) return "low";
-      if (h >= 15 && h < 18) return "medium";
-      if (h >= 6 && h < 9) return "medium";
-      return "medium";
+    const peopleFor = (owner) => owner === "poppy" || owner === "tany" ? [owner] : ["poppy", "tany"];
+    const personalPrefs = (person) => prefs().byProfile[person];
+    const inWindow = (time, start, end) => start === end ? false : start < end ? time >= start && time < end : time >= start || time < end;
+
+    function energyAt(minute, owner = view()) {
+      const time = ((minute % 1440) + 1440) % 1440;
+      const people = peopleFor(owner).map(personalPrefs);
+      if (people.some((p) => inWindow(time, p.quietStart, p.quietEnd))) return "low";
+      return people.every((p) => inWindow(time, p.focusStart, p.focusEnd)) ? "high" : "medium";
     }
 
-    function energyFit(planEnergy, start, duration) {
+    function energyFit(planEnergy, start, duration, owner) {
       const target = planEnergy === "high" ? 3 : planEnergy === "low" ? 1 : 2;
       let sum = 0, n = 0;
-      for (let m = start + 15; m < start + duration; m += 30) { sum += energyAt(m) === "high" ? 3 : energyAt(m) === "low" ? 1 : 2; n += 1; }
-      if (!n) { const e = energyAt(start + Math.floor(duration / 2)); sum = e === "high" ? 3 : e === "low" ? 1 : 2; n = 1; }
+      for (let m = start + 15; m < start + duration; m += 30) { const e = energyAt(m, owner); sum += e === "high" ? 3 : e === "low" ? 1 : 2; n += 1; }
+      if (!n) { const e = energyAt(start + Math.floor(duration / 2), owner); sum = e === "high" ? 3 : e === "low" ? 1 : 2; n = 1; }
       return Math.abs(sum / n - target);
     }
 
     // Which existing plans block a new plan for the given owner on a date.
     function busyFor(date, owner, ignoreId) {
-      const own = owner === "us" || owner === "split";
-      return H.allEvents().filter((p) => p.date === date && p.id !== ignoreId && (own || H.belongs(p, view()))).map((p) => ({ start: planStart(p), end: planEnd(p), plan: p }));
+      const people = peopleFor(owner);
+      const previous = H.shiftDate(date, -1), next = H.shiftDate(date, 1);
+      const offsets = { [previous]: -1440, [date]: 0, [next]: 1440 };
+      return H.allEvents().filter((p) => offsets[p.date] !== undefined && p.id !== ignoreId && people.some((person) => H.belongs(p, person)))
+        .map((p) => ({ start: planStart(p) + offsets[p.date], end: planEnd(p) + offsets[p.date], plan: p }));
     }
 
     function overlapsAny(busy, start, duration) {
       return busy.some((b) => start < b.end && start + duration > b.start);
     }
 
-    function smartSlot(date, spec, opts) {
+    function slotCandidates(date, spec, opts) {
       const options = opts || {};
       const duration = clamp(Math.round(spec.duration || 30), 5, 720);
       const category = CATEGORIES.indexOf(spec.category) >= 0 ? spec.category : "personal";
       const energy = spec.energy || DEFAULT_ENERGY[category];
       const energyAware = options.energyAware != null ? !!options.energyAware : prefs().energyAware !== false;
-      const busy = busyFor(date, spec.owner || "us", options.ignoreId || null).slice().sort((a, b) => a.start - b.start);
-      let earliest = 6 * 60;
+      const owner = spec.owner || "us";
+      const profiles = peopleFor(owner).map(personalPrefs);
+      const buffer = Math.max(...profiles.map((p) => p.buffer));
+      const busy = busyFor(date, owner, options.ignoreId || null).map(({start,end}) => ({start:start-buffer,end:end+buffer}));
+      for (const profile of profiles) {
+        const {quietStart, quietEnd} = profile;
+        if (quietStart < quietEnd) busy.push({start:quietStart,end:quietEnd});
+        if (quietStart > quietEnd) busy.push({start:0,end:quietEnd}, {start:quietStart,end:1440});
+      }
+      for (const booked of options.reserved || []) {
+        if (peopleFor(booked.owner).some((person) => peopleFor(owner).includes(person))) busy.push({start:booked.start-buffer,end:booked.end+buffer});
+      }
+      busy.sort((a,b) => a.start-b.start);
+      let earliest = 0;
       if (date === H.today() && !options.allowPast) earliest = Math.max(earliest, Math.ceil(nowMinutes() / 5) * 5);
-      const latest = 23 * 60;
-      if (earliest + duration > latest) return null;
+      const latest = 24 * 60;
+      if (earliest + duration > latest) return [];
       const merged = [];
       busy.forEach((b) => {
         if (b.end <= earliest || b.start >= latest) return;
@@ -211,7 +229,7 @@
       if (cursor < latest) free.push([cursor, latest]);
       const pref = PREF[category] || [9, 18];
       const center = (pref[0] + pref[1]) / 2 * 60;
-      let best = null;
+      const candidates = [];
       free.forEach(([from, to]) => {
         for (let t = Math.ceil(from / 5) * 5; t + duration <= to; t += 5) {
           let score = 0;
@@ -221,15 +239,19 @@
           if (t < pref[0] * 60) score += (energyAware ? 1.4 : 0.4) * ((pref[0] * 60 - t) / 60);
           if (t + duration > pref[1] * 60) score += (energyAware ? 1.4 : 0.4) * ((t + duration - pref[1] * 60) / 60);
           // Energy curve alignment.
-          score += (energyAware ? 4.5 : 0.8) * energyFit(energy, t, duration);
+          if (energyAware) score += 4.5 * energyFit(energy, t, duration, owner);
           // Quarter-hour starts feel tidier than 5-minute offsets.
           score += (t % 15 === 0 ? 0 : 0.8);
           // Prefer earlier among equal scores, and don't leave a tiny sliver before another plan.
           score += (t - earliest) / 10000;
-          if (!best || score < best.score) best = { start: t, score };
+          candidates.push({ start: t, score, gapEnd: to, buffer });
         }
       });
-      return best ? best.start : null;
+      return candidates.sort((a,b) => a.score-b.score);
+    }
+
+    function smartSlot(date, spec, opts) {
+      return slotCandidates(date, spec, opts)[0]?.start ?? null;
     }
 
     /* ---------- Natural-language quick add parser ---------- */
@@ -263,6 +285,44 @@
     function cutMatch(text, match) {
       if (!match) return text;
       return (text.slice(0, match.index) + " " + text.slice(match.index + match[0].length)).replace(/\s+/g, " ").trim();
+    }
+
+    function expandQuickDates(parsed) {
+      if (!parsed.repeat) {
+        parsed.dates = [parsed.date];
+        parsed.repeat = null;
+      } else {
+        const dates = [];
+        const count = parsed.repeatCount;
+        if (parsed.repeat.type === "daily") {
+          const n = count || 21;
+          for (let i = 0; i < n; i++) dates.push(H.shiftDate(parsed.date, i));
+          parsed.repeatLabel = "Daily";
+        } else if (parsed.repeat.type === "weekday") {
+          const n = count || 30;
+          let cursor = parsed.date;
+          let guard = 0;
+          while (dates.length < n && guard < 400) { if (wdIndex(cursor) <= 4) dates.push(cursor); cursor = H.shiftDate(cursor, 1); guard += 1; }
+          parsed.repeatLabel = "Every weekday";
+        } else if (parsed.repeat.type === "weekly") {
+          const n = count || 4;
+          for (let i = 0; i < n; i++) dates.push(H.shiftDate(parsed.date, i * 7));
+          parsed.repeatLabel = "Weekly";
+        } else if (parsed.repeat.type === "monthly") {
+          const n = count || 12;
+          for (let i = 0; i < n; i++) dates.push(addMonthsClamped(parsed.date, i));
+          parsed.repeatLabel = "Monthly";
+        } else {
+          const days = parsed.repeat.days || [];
+          const wanted = count || (days.length === 1 ? 8 : 12);
+          let cursor = parsed.date;
+          let guard = 0;
+          while (dates.length < wanted && guard < 500) { if (days.indexOf(wdIndex(cursor)) >= 0) dates.push(cursor); cursor = H.shiftDate(cursor, 1); guard += 1; }
+          parsed.repeatLabel = "Every " + days.map((d) => WEEKDAYS[d]).join(", ");
+          if (dates.length) parsed.date = dates[0];
+        }
+        parsed.dates = dates.length ? dates : [parsed.date];
+      }
     }
 
     function parseQuickAdd(raw, anchor) {
@@ -459,41 +519,7 @@
         }
       }
       // No date phrase: "tonight" or a weekday lists start with a time window, otherwise the selected day.
-      if (!parsed.repeat) {
-        parsed.dates = [parsed.date];
-        parsed.repeat = null;
-      } else {
-        const dates = [];
-        const count = parsed.repeatCount;
-        if (parsed.repeat.type === "daily") {
-          const n = count || 21;
-          for (let i = 0; i < n; i++) dates.push(H.shiftDate(parsed.date, i));
-          parsed.repeatLabel = "Daily";
-        } else if (parsed.repeat.type === "weekday") {
-          const n = count || 30;
-          let cursor = parsed.date;
-          let guard = 0;
-          while (dates.length < n && guard < 400) { if (wdIndex(cursor) <= 4) dates.push(cursor); cursor = H.shiftDate(cursor, 1); guard += 1; }
-          parsed.repeatLabel = "Every weekday";
-        } else if (parsed.repeat.type === "weekly") {
-          const n = count || 4;
-          for (let i = 0; i < n; i++) dates.push(H.shiftDate(parsed.date, i * 7));
-          parsed.repeatLabel = "Weekly";
-        } else if (parsed.repeat.type === "monthly") {
-          const n = count || 12;
-          for (let i = 0; i < n; i++) dates.push(addMonthsClamped(parsed.date, i));
-          parsed.repeatLabel = "Monthly";
-        } else {
-          const days = parsed.repeat.days || [];
-          const wanted = count || (days.length === 1 ? 8 : 12);
-          let cursor = parsed.date;
-          let guard = 0;
-          while (dates.length < wanted && guard < 500) { if (days.indexOf(wdIndex(cursor)) >= 0) dates.push(cursor); cursor = H.shiftDate(cursor, 1); guard += 1; }
-          parsed.repeatLabel = "Every " + days.map((d) => WEEKDAYS[d]).join(", ");
-          if (dates.length) parsed.date = dates[0];
-        }
-        parsed.dates = dates.length ? dates : [parsed.date];
-      }
+      expandQuickDates(parsed);
 
       // 7. Time (range first, then a single clock time).
       let startMin = null, rangeDur = null;
@@ -618,7 +644,7 @@
       return H.validDate(key) ? key : H.today();
     }
 
-    function mode() { return state().plannerMode === "month" ? "month" : "week"; }
+    function mode() { return state().plannerMode || (matchMedia("(max-width:760px)").matches ? "day" : "week"); }
 
     function setSelectedDate(date, opts) {
       if (!H.validDate(date)) return;
@@ -639,7 +665,7 @@
     function shiftPeriod(dir) {
       const selected = selectedDate();
       let next;
-      if (mode() === "week") next = H.shiftDate(selected, dir * 7);
+      if (mode() !== "month") next = H.shiftDate(selected, dir * (mode() === "day" ? 1 : 7));
       else {
         const d = dateObj(selected);
         const target = new Date(d.getFullYear(), d.getMonth() + dir, 1, 12);
@@ -651,7 +677,7 @@
     }
 
     function setMode(nextMode) {
-      const value = nextMode === "month" ? "month" : "week";
+      const value = ["day", "week", "month"].includes(nextMode) ? nextMode : "day";
       if (state().plannerMode === value) return;
       state().plannerMode = value;
       H.persist();
@@ -661,7 +687,7 @@
 
     function revealActiveDay() {
       const strip = $("weekDays");
-      if (!strip || mode() !== "week" || strip.scrollWidth <= strip.clientWidth + 2) return;
+      if (!strip || mode() === "month" || strip.scrollWidth <= strip.clientWidth + 2) return;
       const active = strip.querySelector(".week-day.is-active");
       if (!active) return;
       const left = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
@@ -713,7 +739,7 @@
       if (typeof after === "function") after();
       persistAndSync();
       render();
-      if (message) H.toast(message, snap ? () => H.restore(snap) : undefined);
+      if (message) H.toast(message, snap ? H.undo(snap) : undefined);
     }
 
     function findPlan(id) { return H.allEvents().find((e) => e.id === id) || null; }
@@ -721,8 +747,6 @@
     function specOf(plan) {
       return { duration: H.planDuration(plan), category: catOf(plan), energy: energyOf(plan), owner: ownerOf(plan) };
     }
-
-    function sameSpec(plan) { return { id: plan.id, title: plan.title, duration: H.planDuration(plan), category: catOf(plan), energy: energyOf(plan), owner: ownerOf(plan) }; }
 
     function timeConflict(plan) {
       return busyFor(plan.date, ownerOf(plan), plan.id).some((b) => planStart(plan) < b.end && planEnd(plan) > b.start);
@@ -740,7 +764,7 @@
       const snap = H.snapshot();
       const prev = state().edits[id] || {};
       state().edits[id] = Object.assign({}, prev, { time: H.minsToTime(next) });
-      finish(snap, '"' + plan.title + '" moved to ' + clock(next) + ".", () => { selectedPlanId = id; });
+      finish(snap, '"' + plan.title + '" moved to ' + clock(next) + ".", () => { state().plannerDate = plan.date; selectedPlanId = id; });
       return true;
     }
 
@@ -757,7 +781,7 @@
       const snap = H.snapshot();
       const prev = state().edits[id] || {};
       state().edits[id] = Object.assign({}, prev, { dur: next + " min" });
-      finish(snap, '"' + plan.title + '" is now ' + fmtLongDur(next) + ".", () => { selectedPlanId = id; });
+      finish(snap, '"' + plan.title + '" is now ' + fmtLongDur(next) + ".", () => { state().plannerDate = plan.date; selectedPlanId = id; });
       return true;
     }
 
@@ -772,31 +796,6 @@
         s.edits[id] = Object.assign({}, prev, { time: raw.time });
       }
       return true;
-    }
-
-    function smartMovePlan(id) {
-      const plan = findPlan(id);
-      if (!plan) return;
-      const spec = specOf(plan);
-      const same = smartSlot(plan.date, spec, { ignoreId: id });
-      if (same !== null && same !== planStart(plan)) {
-        movePlanTime(id, same);
-        return;
-      }
-      if (same !== null) {
-        H.toast('"' + plan.title + '" already sits in a smart slot for ' + (plan.date === H.today() ? "today" : shortDate(plan.date)) + ".");
-        return;
-      }
-      for (let i = 1; i <= 7; i++) {
-        const date = H.shiftDate(plan.date, i);
-        const slot = smartSlot(date, spec, {});
-        if (slot === null) continue;
-        const snap = H.snapshot();
-        setPlanDateRaw(id, date, slot);
-        finish(snap, '"' + plan.title + '" moved to ' + shortDate(date) + " at " + clock(slot) + " - the next open slot.", () => { state().plannerDate = date; selectedPlanId = id; });
-        return;
-      }
-      H.toast("No open slot in the next week for " + plan.title + ".");
     }
 
     function duplicatePlan(id) {
@@ -842,12 +841,11 @@
       const plan = findPlan(id);
       if (!raw || !plan) return;
       const next = priority === "low" || priority === "normal" || priority === "high" ? priority : (priorityOf(plan) === "high" ? "normal" : "high");
-      const prev = raw.priority;
-      const snap = state().plannerGoals ? H.snapshot() : null;
+      const snap = H.snapshot();
       raw.priority = next;
       persistAndSync();
       render();
-      H.toast(next === "high" ? "Marked as high priority." : "Priority set to " + next + ".", () => { raw.priority = prev; H.restore(snap); });
+      H.toast(next === "high" ? "Marked as high priority." : "Priority set to " + next + ".", H.undo(snap));
     }
 
     function setPlanReminder(id, value) {
@@ -903,7 +901,7 @@
     /* ---------- Focus timer ---------- */
     function focusOf(planId) {
       const f = state().plannerFocus;
-      return f && f.planId === planId ? f : null;
+      return f && (!f.who || f.who === view()) && f.planId === planId ? f : null;
     }
 
     function focusElapsed(f) {
@@ -918,28 +916,31 @@
       return h > 0 ? h + ":" + pad2(m) + ":" + pad2(s) : pad2(m) + ":" + pad2(s);
     }
 
-    function focusStart(id) {
-      const plan = findPlan(id);
-      if (!plan) return;
+    function focusStart(id, minutes) {
+      const plan = id === null ? null : findPlan(id);
+      if (id !== null && (!plan || !H.belongs(plan,view()))) return;
+      if (!plan && (!Number.isInteger(minutes) || minutes < 1 || minutes > 180)) return;
       const s = state();
+      if (s.plannerFocus?.who && s.plannerFocus.who !== view()) { H.toast("Switch to the profile that started the timer before starting another."); return; }
+      if (s.plannerFocus && s.plannerFocus.planId !== id) { H.toast("Finish the current focus session before starting another."); return; }
       let f = s.plannerFocus && s.plannerFocus.planId === id ? s.plannerFocus : null;
       if (f) {
         if (f.running) return;
         f.running = true; f.startedAt = Date.now(); f.notified = false;
       } else {
-        f = { planId: id, accumulated: 0, startedAt: Date.now(), running: true, notified: false };
+        f = { planId: id, who: view(), accumulated: 0, startedAt: Date.now(), running: true, notified: false, ...(plan ? {} : {targetMin:minutes}) };
         s.plannerFocus = f;
-        selectedPlanId = id;
+        if (plan) selectedPlanId = id;
       }
       persistAndSync();
       focusNext = '[data-pt-focus="toggle"]';
       render();
-      H.toast("Focus timer started for " + plan.title + ".");
+      H.toast(plan ? "Focus timer started for " + plan.title + "." : "Focus timer started.");
     }
 
     function focusPause() {
       const f = state().plannerFocus;
-      if (!f || !f.running) return;
+      if (!f || (f.who && f.who !== view()) || !f.running) return;
       f.accumulated = focusElapsed(f);
       f.running = false;
       f.startedAt = 0;
@@ -949,22 +950,33 @@
       H.toast("Focus paused at " + fmtFocus(f.accumulated) + ".");
     }
 
-    function focusStop() {
+    function focusStop(complete = false) {
       const f = state().plannerFocus;
-      if (!f) return;
-      const elapsed = focusElapsed(f);
+      if (!f || (!complete && f.who && f.who !== view())) return;
+      const elapsed = complete ? f.targetMin * 60000 : Math.min(focusElapsed(f),86400000);
+      const who = f.who || view();
       state().plannerFocus = null;
+      H.onFocusStop?.(elapsed, who);
       persistAndSync();
       focusNext = '[data-pt-focus="start"]';
       render();
-      H.toast(elapsed >= 60000 ? "Focus stopped - " + Math.round(elapsed / 60000) + " min on the clock." : "Focus session cleared.");
+      if (who === view()) H.toast(complete ? "Focus session complete." : elapsed >= 1000 ? "Focus time saved." : "Focus session cleared.");
+    }
+
+    function focusStatus() {
+      const f = state().plannerFocus;
+      if (!f) return null;
+      if (f.who && f.who !== view()) return { other:true };
+      const plan = f.planId && findPlan(f.planId);
+      return { elapsed:focusElapsed(f), running:f.running, title:plan?.title, target:(plan ? H.planDuration(plan) : f.targetMin) * 60000 };
     }
 
     function focusTick() {
       const f = state().plannerFocus;
       if (!f) return;
       const elapsed = focusElapsed(f);
-      $$("[data-pt-focus-clock]").forEach((el) => { if (el.textContent !== fmtFocus(elapsed)) el.textContent = fmtFocus(elapsed); });
+      if (f.running && f.planId === null && elapsed >= f.targetMin * 60000) { focusStop(true); return; }
+      if (!f.who || f.who === view()) $$("[data-pt-focus-clock]").forEach((el) => { if (el.textContent !== fmtFocus(elapsed)) el.textContent = fmtFocus(elapsed); });
       if (f.running && !f.notified) {
         const plan = findPlan(f.planId);
         if (plan) {
@@ -1102,12 +1114,14 @@
         if (mode() === "month") {
           const d = dateObj(selected);
           label.textContent = MONTHS_LONG[d.getMonth()] + " " + d.getFullYear();
+        } else if (mode() === "day") {
+          label.textContent = fullDate(selected);
         } else {
           const days = weekDates(selected);
           label.textContent = weekLabel(days[0], days[6]);
         }
       }
-      const unit = mode() === "month" ? "month" : "week";
+      const unit = mode();
       $$("[data-planner-step]").forEach((btn) => {
         const dir = Number(btn.dataset.plannerStep) < 0 ? -1 : 1;
         btn.setAttribute("aria-label", (dir < 0 ? "Previous " : "Next ") + unit);
@@ -1133,7 +1147,7 @@
         const d = dateObj(date);
         const dots = plans.slice(0, 6).map((p) => '<i class="d-' + (p.owner === "poppy" ? "poppy" : p.owner === "tany" ? "tany" : "us") + '"></i>').join("");
         const count = plans.length === 0 ? "Free" : plural(plans.length, "plan");
-        const first = plans.length ? plans[0].title : "No plans";
+        const first = plans.length ? plans[0].title : "";
         const hrefLabel = fullDate(date) + (date === today ? ", today" : "") + " - " + (plans.length ? plural(plans.length, "plan") : "no plans");
         return '<button class="' + cls + '" type="button" data-planner-date="' + date + '"' + (date === today ? ' aria-current="date"' : "") + ' aria-pressed="' + (active ? "true" : "false") + '" aria-label="' + esc(hrefLabel) + '">' +
           '<span class="wd-head"><span class="wd-name">' + WEEKDAYS[wdIndex(date)] + "</span>" + (date === today ? '<span class="wd-today">Today</span>' : "") + "</span>" +
@@ -1141,6 +1155,7 @@
           '<span class="wd-dots" aria-hidden="true">' + dots + "</span>" +
           '<span class="planner-cell-count">' + esc(count) + "</span>" +
           '<span class="planner-cell-name">' + esc(first) + "</span>" +
+          (month && plans.length > 1 ? '<span class="planner-cell-more">+' + (plans.length - 1) + ' more</span>' : '') +
           "</button>";
       }).join("");
       host.innerHTML = cells;
@@ -1151,31 +1166,39 @@
       }
     }
 
-    function renderStats() {
-      const host = $("plannerStats");
-      const timelineSub = $("ptTimelineSub");
-      const selected = selectedDate();
-      const today = H.today();
-      const plans = visibleOn(selected);
-      const done = plans.filter((p) => H.isDone(p.id)).length;
-      const total = plans.reduce((sum, p) => sum + H.planDuration(p), 0);
-      const now = nowMinutes();
-      const upcoming = plans.find((p) => !H.isDone(p.id) && (selected !== today || planEnd(p) >= now)) || plans.find((p) => !H.isDone(p.id));
-      const cap = prefs().capacityMin || 480;
-      if (timelineSub) {
-        timelineSub.textContent = fullDate(selected) + " · " + (plans.length ? plural(plans.length, "plan") + " · " + fmtLongDur(total) : "nothing planned yet");
+    function quickInput() { return $("plannerQuickInput"); }
+
+    function quickDraft() {
+      const parsed = parseQuickAdd(quickInput().value.trim(), selectedDate());
+      if (!parsed || !quickEdits) return parsed;
+      parsed.date = quickEdits.date;
+      parsed.time = quickEdits.time;
+      parsed.explicitTime = !!quickEdits.time;
+      parsed.duration = quickEdits.duration;
+      parsed.explicitDuration = true;
+      if (quickEdits.repeat !== "parsed") {
+        parsed.repeat = quickEdits.repeat === "once" ? null : { type: quickEdits.repeat };
+        parsed.repeatCount = quickEdits.count;
       }
-      if (!host) return;
-      const items = [];
-      items.push('<span class="pt-stat"><small>Plans</small><strong>' + plans.length + "</strong></span>");
-      items.push('<span class="pt-stat"><small>Planned</small><strong>' + fmtDur(total) + "</strong></span>");
-      items.push('<span class="pt-stat"><small>Kept</small><strong>' + done + " of " + plans.length + "</strong></span>");
-      if (upcoming) items.push('<span class="pt-stat pt-stat-next"><small>Next</small><strong>' + esc(upcoming.title) + ' <em>' + clock(planStart(upcoming)) + "</em></strong></span>");
-      else items.push('<span class="pt-stat"><small>Capacity</small><strong>' + fmtDur(cap) + "</strong></span>");
-      host.innerHTML = items.join("");
+      expandQuickDates(parsed);
+      return parsed;
     }
 
-    function quickInput() { return $("plannerQuickInput"); }
+    function showQuickEditor(open) {
+      const form = $("plannerQuickEdit");
+      form.hidden = !open;
+      $("plannerQuickAdd").disabled = open;
+      if (!open) return;
+      const draft = quickDraft();
+      if (!draft) return showQuickEditor(false);
+      form.elements.date.value = quickEdits?.date || draft.date;
+      form.elements.time.value = draft.explicitTime ? draft.time : "";
+      form.elements.duration.value = effectiveQuickDuration(draft);
+      form.elements.repeat.value = quickEdits?.repeat || "parsed";
+      form.elements.count.value = quickEdits?.count || draft.repeatCount || 6;
+      form.querySelector("[data-pt-repeat-count]").hidden = ["parsed","once"].includes(form.elements.repeat.value);
+      form.elements.date.focus();
+    }
 
     function effectiveQuickDuration(parsed) {
       if (!parsed) return 30;
@@ -1187,15 +1210,12 @@
       const duration = effectiveQuickDuration(parsed);
       const owner = parsed.owner === "me" ? view() : parsed.owner;
       const startMin = parsed.explicitTime && parsed.time ? H.timeToMins(parsed.time) : null;
-      let smartStart = null;
-      if (!parsed.explicitTime) smartStart = smartSlot(parsed.date, { duration, category: parsed.category, energy: parsed.energy, owner }, {});
-      let conflict = false;
-      if (parsed.explicitTime && startMin !== null) {
-        const days = parsed.dates.length ? parsed.dates : [parsed.date];
-        conflict = days.some((day) => overlapsAny(busyFor(day, owner, null), startMin, duration));
-      }
+      const spec = { duration, category: parsed.category, energy: parsed.energy, owner };
+      const placements = parsed.dates.map((date) => ({date, time: parsed.explicitTime ? startMin : smartSlot(date, spec)}));
+      const conflictDates = placements.filter(({date,time}) => time !== null && parsed.explicitTime && overlapsAny(busyFor(date, owner, null), time, duration)).map(({date}) => date);
+      const unavailable = placements.filter(({time}) => time === null).map(({date}) => date);
       const predicted = predictedDuration(parsed.category);
-      return { duration, owner, startMin, smartStart, conflict, predicted, predictedSuggested: predicted !== null && predicted !== duration && !parsed.explicitDuration && parsed.rangeDuration === null };
+      return { duration, owner, startMin, smartStart: placements[0]?.time ?? null, placements, conflictDates, unavailable, predicted, predictedSuggested: predicted !== null && predicted !== duration && !parsed.explicitDuration && parsed.rangeDuration === null };
     }
 
     function updateQuickPreview() {
@@ -1205,8 +1225,8 @@
       if (!preview || !input) return;
       if (err && err.textContent !== "") { err.hidden = true; err.textContent = ""; }
       const raw = input.value.trim();
-      if (!raw) { preview.hidden = true; preview.innerHTML = ""; return; }
-      const parsed = parseQuickAdd(raw, selectedDate());
+      if (!raw) { preview.hidden = true; preview.innerHTML = ""; $("plannerQuickAdd").querySelector("span").textContent = "Add"; return; }
+      const parsed = quickDraft();
       if (!parsed) { preview.hidden = true; preview.innerHTML = ""; return; }
       const meta = quickPreviewModel(parsed);
       const chips = [];
@@ -1214,18 +1234,22 @@
       if (parsed.dates.length > 1) chips.push(parsed.repeatLabel + " · " + parsed.dates.length + " plans from " + shortDate(parsed.dates[0]));
       else chips.push(relDay(parsed.date, today) + " · " + shortDate(parsed.date));
       if (parsed.explicitTime && meta.startMin !== null) chips.push(clock(meta.startMin) + " – " + clock(meta.startMin + meta.duration));
-      else chips.push(meta.smartStart !== null ? "Smart time · " + clock(meta.smartStart) : "No open slot · closest time");
+      else chips.push(meta.smartStart !== null ? "First suggested time · " + clock(meta.smartStart) : "No open slot");
       chips.push(fmtDur(meta.duration) + (quickDurationOverride && !parsed.explicitDuration && parsed.rangeDuration === null ? " · your usual" : ""));
       chips.push(CAT_LABEL[parsed.category]);
       chips.push(parsed.owner === "me" ? H.personaName() : OWNER_LABEL[parsed.owner]);
       if (parsed.priority !== "normal") chips.push(PRIORITY_LABEL[parsed.priority]);
       if (parsed.energyExplicit) chips.push(ENERGY_LABEL[parsed.energy]);
       if (parsed.reminderExplicit) chips.push(parsed.reminder < 0 ? "No reminder" : parsed.reminder === 0 ? "Remind at start" : "Remind " + fmtLongDur(parsed.reminder) + " before");
-      if (meta.conflict) chips.push('<b class="pqp-warn">' + icon("i-alert") + "Overlaps another plan</b>");
+      const notices = [];
+      if (meta.conflictDates.length) notices.push("Overlaps on " + meta.conflictDates.map(shortDateYear).join(", "));
+      if (meta.unavailable.length) notices.push("No open time on " + meta.unavailable.map(shortDateYear).join(", "));
+      $("plannerQuickAdd").querySelector("span").textContent = meta.conflictDates.length ? "Add with overlaps" : "Add";
       const usual = meta.predictedSuggested ? '<button class="pt-use-usual" type="button" data-pt-use-usual="' + meta.predicted + '" data-pt-keep="1">' + icon("i-bolt") + "Use usual " + fmtDur(meta.predicted) + "</button>" : "";
       preview.hidden = false;
       preview.innerHTML = '<span class="pqp-lead" aria-hidden="true">' + icon("i-wand") + "</span>" +
-        '<div class="pqp-body"><strong>' + esc(parsed.title) + '</strong><div class="pqp-chips">' + chips.map((c) => c.charAt(0) === "<" ? c : "<span>" + esc(c) + "</span>").join("") + "</div></div>" + usual;
+        '<div class="pqp-body"><strong>' + esc(parsed.title) + '</strong><div class="pqp-chips">' + chips.map((c) => "<span>" + esc(c) + "</span>").join("") + "</div>" +
+        notices.map((notice) => '<p class="pqp-warn">' + esc(notice) + '</p>').join("") + '</div>' + usual + '<button class="pt-linkbtn" type="button" data-pt-quick-review>Edit details</button>';
     }
 
     function showQuickError(message) {
@@ -1235,37 +1259,22 @@
       err.hidden = false;
     }
 
-    function preferredFallbackStart(parsedSpec) {
-      const pref = PREF[parsedSpec.category] || [9, 18];
-      return pref[0] * 60;
-    }
-
     function submitQuickAdd() {
       const input = quickInput();
       if (!input) return;
       const raw = input.value.trim();
       if (!raw) { showQuickError('Write a plan first - try "Gym tomorrow 7am".'); input.focus(); return; }
-      const parsed = parseQuickAdd(raw, selectedDate());
+      if (!$("plannerQuickEdit").hidden) return;
+      const parsed = quickDraft();
       if (!parsed) { showQuickError('Add a plan name so it can go on your calendar - for example "Deep work tomorrow 9-11am".'); input.focus(); return; }
       const meta = quickPreviewModel(parsed);
+      if (meta.unavailable.length) { showQuickError("Choose an exact time or edit the dates with no opening before adding this plan."); return; }
       const owner = meta.owner;
       const duration = meta.duration;
-      const spec = { duration, category: parsed.category, energy: parsed.energy, owner };
       const snap = H.snapshot();
       const seriesId = parsed.dates.length > 1 ? H.uid("series-") : null;
       const created = [];
-      let firstSmartTime = null, anyConflict = false;
-      parsed.dates.forEach((date, i) => {
-        let startMin;
-        if (parsed.explicitTime && meta.startMin !== null) startMin = meta.startMin;
-        else {
-          const slot = smartSlot(date, spec, {});
-          startMin = slot !== null ? slot : preferredFallbackStart(spec);
-          if (i === 0) firstSmartTime = slot;
-        }
-        if (i === 0 && parsed.explicitTime && meta.startMin !== null) {
-          anyConflict = overlapsAny(busyFor(date, owner, null), startMin, duration);
-        }
+      meta.placements.forEach(({date, time:startMin}, i) => {
         const plan = {
           id: H.uid("custom-"), date, time: H.minsToTime(startMin), dur: duration + " min", title: parsed.title, meta: "",
           owner, custom: true, icon: CAT_ICON[parsed.category] || "i-sparkles", category: parsed.category,
@@ -1280,6 +1289,8 @@
       state().plannerDate = first.date;
       selectedPlanId = first.id;
       quickDurationOverride = null;
+      quickEdits = null;
+      $("plannerQuickAdd").querySelector("span").textContent = "Add";
       input.value = "";
       const preview = $("plannerQuickPreview");
       if (preview) { preview.hidden = true; preview.innerHTML = ""; }
@@ -1288,9 +1299,9 @@
       render();
       let message;
       if (created.length > 1) message = created.length + " plans added from " + shortDate(first.date) + ".";
-      else if (parsed.explicitTime) message = '"' + parsed.title + '" added at ' + clock(meta.startMin) + (anyConflict ? " - note the time clash." : ".");
+      else if (parsed.explicitTime) message = '"' + parsed.title + '" added at ' + clock(meta.startMin) + (meta.conflictDates.length ? " - note the time clash." : ".");
       else message = '"' + parsed.title + '" added at ' + clock(H.timeToMins(first.time)) + " - smart time.";
-      H.toast(message, () => H.restore(snap));
+      H.toast(message, H.undo(snap));
     }
 
     /* ---------- Timeline ---------- */
@@ -1340,6 +1351,7 @@
       const selected = selectedDate();
       const today = H.today();
       const plans = visibleOn(selected);
+      const weekly = mode() === "week";
       const hourPx = HOUR_PX[zoom] || HOUR_PX.day;
       const rangeStart = RANGE_MIN[zoom];
       const rangeEnd = RANGE_MAX;
@@ -1352,8 +1364,8 @@
       timelineDate = selected;
 
       $$("[data-pt-zoom]").forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.ptZoom === zoom)));
-      if (hint) hint.textContent = "Drag a block to move it · pull the bottom edge to resize · double-click to edit · Alt + arrows nudge by 15 min";
-      if (sub) sub.textContent = fullDate(selected) + " · " + (plans.length ? plural(plans.length, "plan") + " · " + fmtLongDur(plans.reduce((s, p) => s + H.planDuration(p), 0)) : "nothing planned yet");
+      if (hint) hint.textContent = "Tap open time to add a plan. Drag a plan to move it or pull its lower edge to resize.";
+      if (sub) sub.textContent = weekly ? "Select a day or a plan to open its details" : fullDate(selected);
 
       let html = "";
       for (let h = Math.floor(rangeStart / 60); h < 24; h++) {
@@ -1361,15 +1373,19 @@
         const label = h === 0 ? "12 am" : h < 12 ? h + " am" : h === 12 ? "12 pm" : (h - 12) + " pm";
         html += '<span class="pt-hour-label" aria-hidden="true" style="top:' + top + 'px">' + label + "</span>";
       }
-      if (selected === today && now >= rangeStart && now <= rangeEnd) {
-        html += '<div class="pt-now" data-pt-now aria-hidden="true" style="top:' + (((now - rangeStart) / 60) * hourPx) + 'px"><span class="pt-now-label">' + clock(now) + "</span></div>";
-      }
-      const placed = layoutColumns(plans).filter((it) => it.end > rangeStart && it.start < rangeEnd);
-      if (!placed.length) {
-        const emptyTop = ((Math.max(rangeStart, 9 * 60) - rangeStart) / 60) * hourPx;
-        html += '<div class="pt-timeline-empty" style="top:' + emptyTop + 'px"><span class="pt-empty-icon" aria-hidden="true">' + icon("i-sparkles") + "</span><strong>Open day</strong><span>Add a plan above and its block will appear here.</span></div>";
-      }
-      placed.forEach((it) => {
+      const layoutFor = (dayPlans) => layoutColumns(dayPlans).filter((it) => it.end > rangeStart && it.start < rangeEnd);
+      const placed = layoutFor(plans);
+      function dayLane(date, appointments) {
+        const px = (minute) => (minute - rangeStart) * hourPx / 60;
+        const light = '<div class="pt-daylight" aria-hidden="true" style="--noon:' + px(720) + 'px;--dusk:' + px(1080) + 'px"></div>';
+        const marker = date === today && now >= rangeStart ? '<div class="pt-now" data-pt-now="' + date + '" aria-hidden="true" style="top:' + px(now) + 'px"><span class="pt-now-label">' + clock(now) + '</span></div>' : "";
+        const gaps = freeGapsFor(date).map(([from,to]) => {
+          const start = Math.max(from,rangeStart);
+          const end = Math.min(to,rangeEnd);
+          if (end-start < 30) return "";
+          return '<button class="pt-open-gap" type="button" data-pt-slot="' + H.minsToTime(start) + '" data-pt-date="' + date + '" style="top:' + px(start) + 'px;height:' + (px(end)-px(start)) + 'px" aria-label="Add plan at ' + esc(clock(start) + ' on ' + shortDate(date)) + '">' + icon("i-plus") + '<span>' + (weekly ? fmtDur(end-start) : clock(start) + ' · ' + fmtDur(end-start) + ' open') + '</span></button>';
+        }).join("");
+        return light + gaps + marker + appointments.map((it) => {
         const p = it.plan;
         const cat = catOf(p), owner = ownerOf(p), done = H.isDone(p.id), selectedBlock = selectedPlanId === p.id;
         const topMin = Math.max(it.start, rangeStart) - rangeStart;
@@ -1378,14 +1394,25 @@
         const heightPx = Math.max(14, ((bottomMin - topMin) / 60) * hourPx);
         const size = heightPx < 30 ? " is-tiny" : heightPx < 52 ? " is-compact" : "";
         const cls = "pt-block c-" + cat + " o-" + owner + size + (done ? " is-done" : "") + (selectedBlock ? " is-selected" : "");
-        const label = p.title + ", " + clock(planStart(p)) + " to " + clock(planEnd(p)) + ", " + fmtLongDur(H.planDuration(p)) + ", " + CAT_LABEL[cat] + ", " + OWNER_LABEL[owner] + (done ? ", done" : "") + ". Drag to move, pull the bottom edge to resize, double-click to edit.";
-        html += '<button class="' + cls + '" type="button" data-pt-plan="' + esc(p.id) + '" data-pt-owner="' + owner + '" aria-pressed="' + (selectedBlock ? "true" : "false") + '" aria-label="' + esc(label) + '" style="top:' + topPx.toFixed(1) + "px;height:" + heightPx.toFixed(1) + "px;--col:" + it.col + ";--cols:" + it.cols + '">' +
-          '<span class="pt-block-time">' + clock(planStart(p)) + " – " + clock(planEnd(p)) + "</span>" +
+        const label = p.title + ", " + clock(planStart(p)) + " to " + clock(planEnd(p)) + ", " + fmtLongDur(H.planDuration(p)) + ", " + CAT_LABEL[cat] + ", " + OWNER_LABEL[owner] + (done ? ", done" : "") + (p.fixed ? ", fixed time" : "") + ". Drag to move, pull the bottom edge to resize, double-click to edit.";
+        return '<button class="' + cls + '" type="button" data-pt-plan="' + esc(p.id) + '" data-pt-owner="' + owner + '" aria-pressed="' + (selectedBlock ? "true" : "false") + '" aria-label="' + esc(label) + '" style="top:' + topPx.toFixed(1) + "px;height:" + heightPx.toFixed(1) + "px;--col:" + it.col + ";--cols:" + it.cols + '">' +
+          '<span class="pt-block-time">' + clock(planStart(p)) + (weekly ? "" : " – " + clock(planEnd(p))) + "</span>" +
           "<strong>" + esc(p.title) + "</strong>" +
-          '<span class="pt-block-meta">' + (done ? "Done · " : "") + fmtDur(H.planDuration(p)) + " · " + CAT_LABEL[cat] + (priorityOf(p) === "high" ? " · High priority" : "") + "</span>" +
+          '<span class="pt-block-meta">' + icon(CAT_ICON[cat]) + (p.fixed ? "Fixed · " : done ? "Done · " : "") + fmtDur(H.planDuration(p)) + " · " + CAT_LABEL[cat] + (priorityOf(p) === "high" ? " · High priority" : "") + "</span>" +
           '<span class="pt-resize" data-pt-resize="' + esc(p.id) + '" aria-hidden="true"></span>' +
           "</button>";
-      });
+        }).join("");
+      }
+      const weekDatesShown = weekly ? weekDates(selected) : [];
+      const columns = $("plannerWeekColumns");
+      columns.hidden = !weekly;
+      columns.innerHTML = weekDatesShown.map((day) => '<button type="button" data-pt-column="' + day + '" aria-pressed="' + (day === selected) + '">' + shortDate(day) + (day === today ? '<span>Today</span>' : '') + '</button>').join("");
+      if (weekly) {
+        html += '<div class="pt-week-lanes">' + weekDatesShown.map((date) =>
+          '<div class="pt-week-lane' + (date === selected ? ' is-active' : '') + '" data-pt-lane="' + date + '" aria-label="' + fullDate(date) + '">' + dayLane(date, layoutFor(visibleOn(date))) + '</div>'
+        ).join("") + '</div>';
+      } else html += dayLane(selected, placed);
+      host.classList.toggle("is-week-grid", weekly);
       host.dataset.zoom = zoom;
       host.style.height = totalPx + "px";
       host.style.setProperty("--pt-h", hourPx + "px");
@@ -1414,7 +1441,7 @@
       const hourPx = HOUR_PX[zoom] || HOUR_PX.day;
       const marker = document.querySelector("#plannerTimeline [data-pt-now]");
       if (marker) {
-        if (selected === today && now >= rangeStart) {
+        if (marker.dataset.ptNow === today && now >= rangeStart) {
           marker.style.top = (((now - rangeStart) / 60) * hourPx) + "px";
           const lbl = marker.querySelector(".pt-now-label");
           if (lbl) lbl.textContent = clock(now);
@@ -1461,7 +1488,7 @@
             const candidates = [b, a];
             for (let k = 0; k < candidates.length; k++) {
               const cand = candidates[k];
-              if (suggested.has(cand.id)) continue;
+              if (suggested.has(cand.id) || cand.fixed || H.isDone(cand.id)) continue;
               const slot = smartSlot(cand.date, specOf(cand), { ignoreId: cand.id });
               if (slot === null || slot === planStart(cand)) continue;
               suggested.add(cand.id);
@@ -1477,47 +1504,60 @@
       const total = plans.reduce((sum, p) => sum + H.planDuration(p), 0);
       const cap = prefs().capacityMin || 480;
       if (total > cap) {
-        const openPlans = plans.filter((p) => !H.isDone(p.id));
+        const openPlans = plans.filter((p) => !p.fixed && !H.isDone(p.id));
         html += '<div class="pt-banner is-workload" role="status"><span class="pt-banner-icon" aria-hidden="true">' + icon("i-bolt") + '</span><div class="pt-banner-copy"><strong>Heavy day</strong><p>' + fmtLongDur(total) + " planned against a " + fmtLongDur(cap) + " capacity · " + fmtLongDur(total - cap) + " over.</p></div>" +
           (openPlans.length ? '<div class="pt-banner-actions"><button class="pt-banner-btn" type="button" data-pt-rebalance>' + icon("i-wand") + "Rebalance day</button></div>" : "") + "</div>";
       }
       host.innerHTML = html;
     }
 
-    function rebalanceDay() {
-      const date = selectedDate();
+    function proposeRebalance(date) {
       const cap = prefs().capacityMin || 480;
       const all = visibleOn(date);
       let total = all.reduce((sum, p) => sum + H.planDuration(p), 0);
-      if (total <= cap) { H.toast("This day already fits your capacity."); return; }
-      const movable = all.filter((p) => !H.isDone(p.id)).sort((a, b) => (PRIORITY_RANK[priorityOf(a)] - PRIORITY_RANK[priorityOf(b)]) || (planStart(b) - planStart(a)));
-      if (!movable.length) { H.toast("Every plan on this day is already done."); return; }
-      const snap = H.snapshot();
+      const movable = all.filter((p) => !p.fixed && !H.isDone(p.id)).sort((a, b) => (PRIORITY_RANK[priorityOf(a)] - PRIORITY_RANK[priorityOf(b)]) || (planStart(b) - planStart(a)));
       const moved = [];
       movable.forEach((p) => {
         if (total <= cap) return;
         const dur = H.planDuration(p);
         for (let i = 1; i <= 7; i++) {
           const targetDate = H.shiftDate(date, i);
-          const load = visibleOn(targetDate).reduce((sum, item) => sum + H.planDuration(item), 0);
+          if (targetDate < H.today()) continue;
+          const planned = moved.filter((move) => move.date === targetDate);
+          const people = peopleFor(ownerOf(p));
+          const load = Math.max(...people.map((who) => H.allEvents().filter((item) => item.date === targetDate && H.belongs(item, who)).reduce((sum,item) => sum + H.planDuration(item), 0)
+            + planned.filter((item) => peopleFor(item.owner).includes(who)).reduce((sum,item) => sum + item.end-item.start, 0)));
           if (load + dur > cap) continue;
-          const slot = smartSlot(targetDate, specOf(p), {});
+          const slot = smartSlot(targetDate, specOf(p), { reserved: planned });
           if (slot === null) continue;
-          setPlanDateRaw(p.id, targetDate, slot);
-          moved.push({ id: p.id, title: p.title, date: targetDate, time: slot });
+          moved.push({ id:p.id, title:p.title, before:planStart(p), date:targetDate, start:slot, end:slot+dur, owner:ownerOf(p) });
           total -= dur;
           break;
         }
       });
-      if (!moved.length) {
-        H.toast("No open slots left under capacity in the next week. Try raising capacity or shortening a plan.");
-        return;
-      }
-      if (selectedPlanId && !visibleOn(date).some((p) => p.id === selectedPlanId)) selectedPlanId = null;
-      focusNext = "[data-pt-rebalance]";
-      finish(snap, plural(moved.length, "plan") + " moved to lighter days in the next week.", () => {
-        if (selectedPlanId) selectedPlanId = null;
-      });
+      return moved;
+    }
+
+    function showRebalance() {
+      const date = selectedDate();
+      const moved = proposeRebalance(date);
+      rebalancePreview = { date, moved };
+      showPlanningDialog("Review suggested moves", moved.length ? '<form id="plannerRebalanceForm"><p>Fixed and completed plans stay in place.</p><div class="pt-move-list">' + moved.map((item) =>
+        '<label><input type="checkbox" name="move" value="' + esc(item.id) + '" checked><span><strong>' + esc(item.title) + '</strong><small>' + esc(shortDate(date) + ' ' + clock(item.before)) + ' → ' + esc(shortDate(item.date) + ' ' + clock(item.start)) + '</small></span></label>'
+      ).join("") + '</div><button class="btn btn-primary btn-small" type="submit">Apply selected moves</button></form>' : '<p>No flexible plans can move to an open slot under capacity in the next seven days.</p>');
+    }
+
+    function applyRebalance(form) {
+      if (!rebalancePreview) return;
+      const {date,moved} = rebalancePreview;
+      if (date !== selectedDate() || JSON.stringify(proposeRebalance(date)) !== JSON.stringify(moved)) { showRebalance(); return; }
+      const ids = new Set(new FormData(form).getAll("move"));
+      const approved = moved.filter((move) => ids.has(move.id));
+      if (!approved.length) { $("plannerActionDialog").close(); return; }
+      const snap = H.snapshot();
+      approved.forEach((move) => setPlanDateRaw(move.id, move.date, move.start));
+      $("plannerActionDialog").close();
+      finish(snap, plural(approved.length, "plan") + " moved.");
     }
 
     const PRIORITY_RANK = { low: 0, normal: 1, high: 2 };
@@ -1583,42 +1623,124 @@
       host.innerHTML = html;
     }
 
-    function renderConsistency() {
-      const grid = $("consistencyGrid");
-      const summary = $("consistencySummary");
-      const title = $("consistencyTitle");
+    /* Year-long consistency heatmap with a category filter and day status line. */
+    const CONSISTENCY_MIN_YEAR = 2000;
+    const CONSISTENCY_MAX_YEAR = 2100;
+    let consistencyYear = null;
+    let consistencyCategory = "";
+    const consistencyActive = { today: "", planner: "" };
+    const consistencyData = { today: null, planner: null };
+
+    function consistencyDayText(data, date) {
+      const day = dateObj(date);
+      const label = WEEKDAYS[wdIndex(date)] + ", " + day.getDate() + " " + MONTHS_SHORT[day.getMonth()];
+      const total = data.scheduled.get(date) || 0;
+      const kept = data.done.get(date) || 0;
+      const pct = total ? Math.round(kept / total * 100) : 0;
+      return label + " · " + (date > data.today ? "Pending · " : "") + kept + " of " + plural(total, "plan") + " · " + pct + "%";
+    }
+
+    function updateConsistencyFooter(dashboard) {
+      const key = dashboard ? "today" : "planner";
+      const data = consistencyData[key];
+      const summary = $(dashboard ? "todayConsistencySummary" : "consistencySummary");
+      if (!data || !summary) return;
+      summary.textContent = consistencyDayText(data, consistencyActive[key] || data.fallback);
+    }
+
+    function renderConsistency(dashboard = false) {
+      const key = dashboard ? "today" : "planner";
+      const grid = $(dashboard ? "todayConsistencyGrid" : "consistencyGrid");
       if (!grid) return;
-      const selected = selectedDate();
       const today = H.today();
-      const start = H.shiftDate(weekStart(selected), -15 * 7);
-      const end = H.shiftDate(start, 16 * 7 - 1);
-      const all = H.allEvents();
+      const todayYear = Number(today.slice(0, 4));
+      const year = clamp(consistencyYear == null ? todayYear : consistencyYear, CONSISTENCY_MIN_YEAR, CONSISTENCY_MAX_YEAR);
+      const cat = consistencyCategory;
+      const selected = dashboard ? today : selectedDate();
+      const attr = dashboard ? "data-today-heat" : "data-pt-heat";
+      const focused = grid.contains(document.activeElement) ? document.activeElement.getAttribute(attr) : null;
+      const remembered = grid.querySelector(`[${attr}][tabindex="0"]`)?.getAttribute(attr);
+      const jan1 = year + "-01-01";
+      const dec31 = year + "-12-31";
+      const start = weekStart(jan1);
+      const end = H.shiftDate(weekStart(dec31), 6);
+      const cols = Math.round((H.dateDistance(start, end) + 1) / 7);
       const viewKey = view();
-      const counts = new Map();
-      all.forEach((p) => {
-        if (p.date < start || p.date > end || !H.belongs(p, viewKey) || !H.isDone(p.id)) return;
-        counts.set(p.date, (counts.get(p.date) || 0) + 1);
+      const scheduled = new Map();
+      const done = new Map();
+      H.allEvents().forEach((p) => {
+        if (p.date < jan1 || p.date > dec31 || !H.belongs(p, viewKey)) return;
+        if (cat && catOf(p) !== cat) return;
+        scheduled.set(p.date, (scheduled.get(p.date) || 0) + 1);
+        if (H.isDone(p.id)) done.set(p.date, (done.get(p.date) || 0) + 1);
       });
-      let total = 0;
       let cells = "";
-      for (let w = 0; w < 16; w++) {
+      for (let w = 0; w < cols; w++) {
         for (let d = 0; d < 7; d++) {
           const date = H.shiftDate(start, w * 7 + d);
-          const count = counts.get(date) || 0;
-          total += count;
+          if (date < jan1 || date > dec31) { cells += '<span class="consistency-blank" aria-hidden="true"></span>'; continue; }
+          const count = done.get(date) || 0;
+          const total = scheduled.get(date) || 0;
           const level = Math.min(4, count);
-          const label = fullDate(date) + ": " + (count ? plural(count, "plan") + " completed" : "no completed plans");
-          if (date > today) cells += '<span class="consistency-future" data-level="0" aria-hidden="true"></span>';
-          else cells += '<button type="button" data-pt-heat="' + date + '" data-level="' + level + '" aria-pressed="' + (date === selected ? "true" : "false") + '" aria-label="' + esc(label) + '" title="' + esc(label) + '"></button>';
+          const label = fullDate(date) + ": " + (count ? plural(count, "plan") + " completed" : "no completed plans") + (total ? " of " + plural(total, "scheduled") : "");
+          if (date > today) {
+            cells += '<span class="consistency-future" data-consistency-date="' + date + '" data-level="0" aria-hidden="true" title="' + esc(label) + '"></span>';
+            continue;
+          }
+          cells += '<button type="button" ' + attr + '="' + date + '" data-consistency-date="' + date + '" tabindex="-1" data-level="' + level + '" ' + (dashboard ? (date === today ? 'aria-current="date" ' : '') : 'aria-pressed="' + (date === selected) + ' ') + 'aria-label="' + esc(label) + '" title="' + esc(label) + '"></button>';
         }
       }
+      grid.style.setProperty("--cols", String(cols));
       grid.innerHTML = cells;
-      let streak = 0;
-      let cursor = today;
-      if (!counts.get(cursor)) cursor = H.shiftDate(today, -1);
-      while (counts.get(cursor)) { streak += 1; cursor = H.shiftDate(cursor, -1); }
-      if (title) title.textContent = "Consistency";
-      if (summary) summary.textContent = total === 0 ? "No completed plans yet" : total + " kept in 16 weeks" + (streak ? " · " + streak + "-day streak" : "");
+      const months = $(dashboard ? "todayConsistencyMonths" : "consistencyMonths");
+      if (months) {
+        months.style.setProperty("--cols", String(cols));
+        months.innerHTML = MONTHS_SHORT.map((name, index) => {
+          const first = year + "-" + pad2(index + 1) + "-01";
+          const col = Math.round(H.dateDistance(start, weekStart(first)) / 7);
+          return '<span class="consistency-month" style="grid-column:' + (col + 1) + '">' + name + "</span>";
+        }).join("");
+      }
+      const fallback = year === todayYear ? today : year < todayYear ? dec31 : jan1;
+      const wanted = focused || (dashboard ? consistencyData[key]?.base || remembered : "");
+      let stop = wanted && wanted >= jan1 && wanted <= dec31 && wanted <= today ? wanted : "";
+      if (!stop) stop = selected >= jan1 && selected <= dec31 && selected <= today ? selected : fallback <= today ? fallback : "";
+      const stopButton = stop ? grid.querySelector(`[${attr}="${stop}"]`) : null;
+      if (stopButton) stopButton.setAttribute("tabindex", "0");
+      if (focused) grid.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
+      const baseDate = stop || fallback;
+      // A fresh render shows the selected day again unless the pointer or focus is still on a cell in the grid.
+      const active = consistencyActive[key];
+      const inYear = active && active >= jan1 && active <= dec31 && active <= today;
+      consistencyActive[key] = (focused || grid.matches(":hover")) && inYear ? active : baseDate;
+      consistencyData[key] = { year, today, scheduled, done, fallback: baseDate, base: baseDate };
+      for (const scope of ["today", "week"]) {
+        const root = document.querySelector('[data-consistency-scope="' + scope + '"]');
+        if (!root) continue;
+        const select = root.querySelector("[data-consistency-category]");
+        if (select && select.value !== cat) select.value = cat;
+        const label = root.querySelector("[data-consistency-year-label]");
+        if (label) label.textContent = String(year);
+        root.querySelectorAll("[data-consistency-year]").forEach((button) => {
+          const step = Number(button.dataset.consistencyYear);
+          button.disabled = step < 0 ? year <= CONSISTENCY_MIN_YEAR : year >= CONSISTENCY_MAX_YEAR;
+        });
+      }
+      updateConsistencyFooter(dashboard);
+    }
+
+    function moveConsistencyFocus(event) {
+      const grid = event.currentTarget;
+      if (!event.target.matches("button")) return;
+      const buttons = [...grid.querySelectorAll("button")];
+      const index = buttons.indexOf(event.target);
+      const step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[event.key];
+      if (step === undefined && !["Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : clamp(index + step, 0, buttons.length - 1);
+      grid.querySelector('[tabindex="0"]')?.setAttribute("tabindex", "-1");
+      buttons[next].tabIndex = 0;
+      buttons[next].focus();
     }
 
     /* ---------- Plan detail panel ---------- */
@@ -1679,7 +1801,8 @@
         "</header>" +
         '<div class="pt-detail-actions">' +
           '<button class="btn ' + (done ? "btn-secondary" : "btn-primary") + ' btn-small" type="button" data-pt-detail="done">' + icon("i-check") + "<span>" + (done ? "Mark not done" : "Mark done") + "</span></button>" +
-          '<button class="btn btn-secondary btn-small" type="button" data-pt-detail="smart" title="Find the best open slot for this plan">' + icon("i-wand") + "<span>Smart move</span></button>" +
+          '<button class="btn btn-secondary btn-small" type="button" data-pt-detail="move">' + icon("i-clock") + "<span>Move to…</span></button>" +
+          '<button class="pt-flagbtn" type="button" data-pt-detail="fixed" aria-pressed="' + (plan.fixed === true) + '">' + icon("i-flag") + "<span>Fixed time</span></button>" +
           '<button class="btn btn-secondary btn-small" type="button" data-pt-detail="edit">' + icon("i-pen") + "<span>Edit</span></button>" +
           '<button class="btn btn-secondary btn-small" type="button" data-pt-detail="duplicate">' + icon("i-copy") + "<span>Duplicate</span></button>" +
           '<button class="pt-flagbtn' + (prio === "high" ? " is-on" : "") + '" type="button" data-pt-detail="priority" aria-pressed="' + (prio === "high" ? "true" : "false") + '" title="' + (prio === "high" ? "Remove high priority" : "Mark as high priority") + '">' + icon("i-flag") + "<span>" + (prio === "high" ? "High priority" : "Set high priority") + "</span></button>" +
@@ -1914,7 +2037,7 @@
       s.plannerGoals = s.plannerGoals.filter((g) => g.id !== id);
       H.persist();
       render();
-      H.toast(goal.label + " goal removed.", () => H.restore(snap));
+      H.toast(goal.label + " goal removed.", H.undo(snap));
     }
 
     function renderGoals() {
@@ -2042,6 +2165,89 @@
       renderInsights();
     }
 
+    function renderDayBrief() {
+      const date = selectedDate();
+      const upcoming = visibleOn(date, false).find((plan) => date !== H.today() || planEnd(plan) > nowMinutes());
+      const next = upcoming ? '<button type="button" class="pt-brief-next" data-pt-open="' + esc(upcoming.id) + '"><small>Next · ' + esc(clock(planStart(upcoming))) + '</small><strong>' + esc(upcoming.title) + '</strong></button>'
+        : '<div class="pt-brief-next"><small>' + esc(relDay(date,H.today())) + '</small><strong>No upcoming plans</strong></div>';
+      $("plannerDayBrief").innerHTML = '<span class="pt-brief-icon" aria-hidden="true">' + icon("i-calendar") + '</span>' + next + '<div class="pt-brief-actions"><button type="button" class="btn btn-secondary btn-small" data-pt-find-slots>' + icon("i-clock") + 'Find a time</button><button type="button" class="pt-iconbtn" data-pt-prefs aria-label="Planning preferences" title="Planning preferences">' + icon("i-sliders") + '</button></div>';
+    }
+
+    function showPlanningDialog(title, content) {
+      const dialog = $("plannerActionDialog");
+      $("plannerActionTitle").textContent = title;
+      $("plannerActionBody").innerHTML = content;
+      if (!dialog.open) dialog.showModal();
+    }
+
+    function showSlotFinder() {
+      showPlanningDialog("Find a time", '<form id="plannerSlotForm" class="pt-form">' +
+        '<label>Plan for<select name="owner"><option value="' + view() + '">' + esc(H.personaName()) + '</option><option value="us">Together</option></select></label>' +
+        '<label>Start looking on<input name="date" type="date" min="' + H.today() + '" value="' + (selectedDate() < H.today() ? H.today() : selectedDate()) + '" required></label>' +
+        '<label>Minutes<input name="duration" type="number" value="30" min="5" max="720" required></label>' +
+        '<label>Category<select name="category">' + CATEGORIES.map((key) => '<option value="' + key + '"' + (key === "personal" ? ' selected' : '') + '>' + CAT_LABEL[key] + '</option>').join("") + '</select></label>' +
+        '<button class="btn btn-primary btn-small" type="submit">Find openings</button></form><div id="plannerSlotResults" aria-live="polite"></div>');
+      searchSlots($("plannerSlotForm"));
+    }
+
+    function searchSlots(form) {
+      const options = new FormData(form);
+      const start = options.get("date"), owner = options.get("owner"), duration = Number(options.get("duration"));
+      if (!H.validDate(start) || start < H.today()) return;
+      const category = options.get("category");
+      const slots = [];
+      for (let offset = 0; offset < 7 && slots.length < 3; offset += 1) {
+        const date = H.shiftDate(start, offset);
+        const pool = slotCandidates(date, {owner,duration,category,energy:DEFAULT_ENERGY[category]});
+        const todaySlots = [];
+        for (const candidate of pool) {
+          if (todaySlots.every((item) => Math.abs(item.start - candidate.start) >= Math.max(duration,60))) todaySlots.push(candidate);
+          if (todaySlots.length >= 2) break;
+        }
+        slots.push(...todaySlots.map((slot) => ({...slot,date})));
+      }
+      $("plannerSlotResults").innerHTML = slots.length ? '<div class="pt-slot-results">' + slots.slice(0,3).map((slot) => {
+        const reason = (owner === "us" ? "Both calendars free" : "Calendar free") + ' for ' + fmtLongDur(duration) + (slot.buffer ? ' · ' + slot.buffer + ' min buffer' : '') +
+          (energyAt(slot.start + duration / 2,owner) === "high" ? ' · preferred focus hours' : '');
+        return '<button type="button" data-pt-book-slot="' + H.minsToTime(slot.start) + '" data-pt-date="' + slot.date + '" data-pt-owner="' + owner + '" data-pt-duration="' + duration + '" data-pt-category="' + category + '"><strong>' + shortDate(slot.date) + ' · ' + clock(slot.start) + ' – ' + clock(slot.start + duration) + '</strong><small>' + esc(reason) + '</small></button>';
+      }).join("") + '</div>' : '<p>No opening fits these hours and buffers in the next seven days.</p>';
+    }
+
+    function showPreferences() {
+      const p = personalPrefs(view());
+      const fields = [["focusStart","Focus from"],["focusEnd","Focus until"],["quietStart","Quiet from"],["quietEnd","Quiet until"]];
+      showPlanningDialog(H.personaName() + "’s planning preferences", '<form id="plannerPreferencesForm" class="pt-form">' + fields.map(([key,label]) =>
+        '<label>' + label + '<input required type="time" name="' + key + '" value="' + H.minsToTime(p[key]) + '"></label>'
+      ).join("") + '<label>Buffer between plans<input required type="number" name="buffer" min="0" max="90" value="' + p.buffer + '"></label><button class="btn btn-primary btn-small" type="submit">Save preferences</button></form><p>Matching start and end times turn that window off.</p>');
+    }
+
+    function showManualMove(plan) {
+      showPlanningDialog("Move " + plan.title, '<form id="plannerManualMove" class="pt-form" data-plan-id="' + esc(plan.id) + '">' +
+        '<label>Date<input name="date" type="date" required value="' + plan.date + '"></label><label>Time<input type="time" name="time" required value="' + H.minsToTime(planStart(plan)) + '"></label>' +
+        '<button class="btn btn-primary btn-small" type="submit">Move plan</button><p class="pqp-warn" id="plannerMoveWarning" role="status" hidden></p></form>');
+    }
+
+    function submitManualMove(form) {
+      const plan = findPlan(form.dataset.planId);
+      if (!plan || !H.belongs(plan, view())) return;
+      const date = form.elements.date.value, start = H.timeToMins(form.elements.time.value);
+      if (!H.validDate(date) || start === null) return;
+      const conflict = overlapsAny(busyFor(date,ownerOf(plan),plan.id), start, H.planDuration(plan));
+      const fingerprint = date + ':' + start;
+      if (conflict && form.dataset.confirmed !== fingerprint) {
+        const warning = $("plannerMoveWarning");
+        warning.hidden = false;
+        warning.textContent = "This time overlaps another plan. Select Move anyway to confirm.";
+        form.dataset.confirmed = fingerprint;
+        form.querySelector('[type="submit"]').textContent = "Move anyway";
+        return;
+      }
+      const snap = H.snapshot();
+      if (!setPlanDateRaw(plan.id,date,start)) return;
+      $("plannerActionDialog").close();
+      finish(snap, "Plan moved to " + shortDate(date) + " at " + clock(start) + ".", () => { state().plannerDate=date; selectedPlanId=plan.id; });
+    }
+
     /* ---------- Detail helpers, selection and timeline dragging ---------- */
     function editSpec(plan) {
       const raw = rawPlan(plan.id) || plan;
@@ -2063,7 +2269,10 @@
       const plan = findPlan(id);
       if (!plan) return;
       selectedPlanId = id;
-      if (options.reveal !== false) revealDetail();
+      if (plan.date !== selectedDate()) {
+        state().plannerDate = plan.date;
+        H.persist();
+      }
       render();
       if (options.reveal !== false) revealDetail();
     }
@@ -2104,8 +2313,8 @@
       drag = {
         id, pointerId: e.pointerId, mode: handle ? "resize" : "move",
         startX: e.clientX, startY: e.clientY, origStart: planStart(plan), origDur: H.planDuration(plan),
-        moved: false, block, timeEl: block.querySelector(".pt-block-time"), origLabel: block.querySelector(".pt-block-time") ? block.querySelector(".pt-block-time").textContent : "",
-        nextStart: planStart(plan), nextDur: H.planDuration(plan)
+        moved: false, block, timeEl: block.querySelector(".pt-block-time"), date:plan.date, owner:ownerOf(plan),
+        nextDate:plan.date, nextStart: planStart(plan), nextDur: H.planDuration(plan)
       };
       try { block.setPointerCapture && e.pointerId != null && block.setPointerCapture(e.pointerId); } catch (err) {}
     }
@@ -2123,9 +2332,16 @@
       if (drag.mode === "move") {
         const nextStart = clamp(drag.origStart + deltaMin, 0, 1440 - drag.origDur);
         drag.nextStart = nextStart;
+        const lane = document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-pt-lane]");
+        if (lane !== drag.targetLane) {
+          drag.targetLane?.classList.remove("is-drop-target","is-drop-conflict");
+          lane?.classList.add("is-drop-target");
+          drag.targetLane = lane;
+        }
+        drag.nextDate = lane?.dataset.ptLane || drag.date;
         const pxPerMin = hourPx() / 60;
         drag.block.style.top = ((nextStart - RANGE_MIN[zoom]) * pxPerMin).toFixed(1) + "px";
-        if (drag.timeEl) drag.timeEl.textContent = clock(nextStart) + " – " + clock(nextStart + drag.origDur);
+        if (drag.timeEl) drag.timeEl.textContent = (drag.nextDate !== drag.date ? shortDate(drag.nextDate) + " · " : "") + clock(nextStart) + " – " + clock(nextStart + drag.origDur);
         drag.block.classList.toggle("is-snapped", nextStart !== drag.origStart);
       } else {
         const maxDur = Math.min(720, 1440 - drag.origStart);
@@ -2136,6 +2352,13 @@
         if (drag.timeEl) drag.timeEl.textContent = clock(drag.origStart) + " – " + clock(drag.origStart + nextDur);
         drag.block.classList.toggle("is-snapped", nextDur !== drag.origDur);
       }
+      if (drag.busyDate !== drag.nextDate) {
+        drag.busyDate = drag.nextDate;
+        drag.busy = busyFor(drag.nextDate,drag.owner,drag.id);
+      }
+      const conflict = overlapsAny(drag.busy,drag.nextStart,drag.nextDur);
+      drag.block.classList.toggle("is-drop-conflict",conflict);
+      drag.targetLane?.classList.toggle("is-drop-conflict",conflict);
     }
 
     function endDrag(commit) {
@@ -2143,11 +2366,17 @@
       const d = drag;
       drag = null;
       if (d.block) d.block.classList.remove("is-dragging");
+      d.targetLane?.classList.remove("is-drop-target","is-drop-conflict");
       if (!d.moved) return;
       suppressClick = true;
       setTimeout(() => { suppressClick = false; }, 0);
       if (!commit) { renderTimeline(); return; }
-      if (d.mode === "move" && d.nextStart !== d.origStart) movePlanTime(d.id, d.nextStart, { quiet: true, drag: true });
+      if (d.mode === "move" && d.nextDate !== d.date) {
+        const snap = H.snapshot();
+        setPlanDateRaw(d.id,d.nextDate,d.nextStart);
+        finish(snap,"Plan moved to " + shortDate(d.nextDate) + " at " + clock(d.nextStart) + ".",() => { state().plannerDate=d.nextDate; selectedPlanId=d.id; });
+      }
+      else if (d.mode === "move" && d.nextStart !== d.origStart) movePlanTime(d.id, d.nextStart, { quiet: true });
       else if (d.mode === "resize" && d.nextDur !== d.origDur) resizePlanDuration(d.id, d.nextDur, { quiet: true });
       else { renderTimeline(); }
     }
@@ -2171,7 +2400,21 @@
       if (t.closest("[data-planner-today]")) { selectedPlanId = null; setSelectedDate(H.today()); return; }
       const dayBtn = t.closest(".week-day[data-planner-date]");
       if (dayBtn) { setSelectedDate(dayBtn.dataset.plannerDate); return; }
+      const dayColumn = t.closest("[data-pt-column]");
+      if (dayColumn) { state().plannerMode = "day"; setSelectedDate(dayColumn.dataset.ptColumn); return; }
       if (t.closest("[data-planner-add]")) { H.openAdd({ date: selectedDate() }); return; }
+      if (t.closest("[data-pt-quick-review]")) { showQuickEditor(true); return; }
+      if (t.closest("[data-pt-quick-close]")) { showQuickEditor(false); quickInput().focus(); return; }
+      if (t.closest("[data-pt-dialog-close]")) { $("plannerActionDialog").close(); return; }
+      if (t.closest("[data-pt-find-slots]")) { showSlotFinder(); return; }
+      if (t.closest("[data-pt-prefs]")) { showPreferences(); return; }
+      const bookedSlot = t.closest("[data-pt-book-slot]");
+      if (bookedSlot) {
+        const {ptDate,ptBookSlot,ptDuration,ptOwner,ptCategory} = bookedSlot.dataset;
+        $("plannerActionDialog").close();
+        H.openAdd({date:ptDate,time:ptBookSlot,duration:Number(ptDuration),owner:ptOwner,category:ptCategory});
+        return;
+      }
 
       const alerts = t.closest("#plannerAlertsBtn");
       if (alerts) { handleAlertsClick(); return; }
@@ -2190,7 +2433,7 @@
 
       const conflictBtn = t.closest("[data-pt-conflict-move]");
       if (conflictBtn) { movePlanTime(conflictBtn.dataset.ptConflictMove, Number(conflictBtn.dataset.ptConflictTime)); return; }
-      if (t.closest("[data-pt-rebalance]")) { rebalanceDay(); return; }
+      if (t.closest("[data-pt-rebalance]")) { showRebalance(); return; }
 
       const heat = t.closest("[data-pt-heat]");
       if (heat) { setSelectedDate(heat.dataset.ptHeat); return; }
@@ -2233,7 +2476,7 @@
       if (goto) { H.navigate(goto.dataset.ptGoto); return; }
 
       const slot = t.closest("[data-pt-slot]");
-      if (slot) { H.openAdd({ date: selectedDate(), time: slot.dataset.ptSlot }); return; }
+      if (slot) { H.openAdd({ date: slot.dataset.ptDate || selectedDate(), time: slot.dataset.ptSlot, owner:view() }); return; }
 
       const carry = t.closest("[data-pt-carry]");
       if (carry) { openCarryover(carry.dataset.ptCarry, carry.dataset.ptCarryDate); return; }
@@ -2261,7 +2504,16 @@
         if (action === "close") { const prev = selectedPlanId; selectedPlanId = null; render(); focusAfter(prev ? '[data-pt-plan="' + cssEsc(prev) + '"]' : ""); return; }
         if (!plan) return;
         if (action === "done") { togglePlanDone(plan.id, '[data-pt-detail="done"]'); return; }
-        if (action === "smart") { smartMovePlan(plan.id); return; }
+        if (action === "move") { showManualMove(plan); return; }
+        if (action === "fixed") {
+          const raw = rawPlan(plan.id);
+          if (!raw) return;
+          const snap = H.snapshot();
+          raw.fixed = !plan.fixed;
+          focusNext = '[data-pt-detail="fixed"]';
+          finish(snap, raw.fixed ? "Plan marked fixed." : "Plan marked flexible.");
+          return;
+        }
         if (action === "edit") { H.openAdd({ plan: editSpec(plan), date: plan.date }); return; }
         if (action === "duplicate") { duplicatePlan(plan.id); return; }
         if (action === "priority") { setPlanPriority(plan.id, priorityOf(plan) === "high" ? "normal" : "high"); return; }
@@ -2288,6 +2540,8 @@
       const block = t.closest("#plannerTimeline [data-pt-plan]");
       if (block && !t.closest("[data-pt-resize]")) {
         const id = block.dataset.ptPlan;
+        const plan = findPlan(id);
+        if (plan && plan.date !== selectedDate()) { selectPlan(id); return; }
         // Selecting from the timeline never scrolls the page (the detail panel
         // sits right below), so the second click of a double-click still lands
         // on the block even though the first click re-rendered it.
@@ -2301,6 +2555,7 @@
         lastTimelineClick = { id, at: nowMs };
         if (selectedPlanId !== id) selectedPlanId = id; else selectedPlanId = null;
         render();
+        if (selectedPlanId && matchMedia("(max-width:760px)").matches) revealDetail();
         return;
       }
     }
@@ -2335,12 +2590,38 @@
         return;
       }
       if (form.id === "plannerQuickForm") { e.preventDefault(); submitQuickAdd(); return; }
+      if (form.id === "plannerQuickEdit") {
+        e.preventDefault();
+        const fields = new FormData(form);
+        const date = fields.get("date");
+        if (!H.validDate(date)) { form.elements.date.focus(); return; }
+        quickEdits = {date,time:fields.get("time"),duration:Number(fields.get("duration")),repeat:fields.get("repeat"),count:Number(fields.get("count"))};
+        showQuickEditor(false); updateQuickPreview(); $("plannerQuickAdd").focus(); return;
+      }
+      if (form.id === "plannerSlotForm") { e.preventDefault(); searchSlots(form); return; }
+      if (form.id === "plannerManualMove") { e.preventDefault(); submitManualMove(form); return; }
+      if (form.id === "plannerRebalanceForm") { e.preventDefault(); applyRebalance(form); return; }
+      if (form.id === "plannerPreferencesForm") {
+        e.preventDefault();
+        const person = personalPrefs(view());
+        for (const field of ["focusStart","focusEnd","quietStart","quietEnd"]) person[field] = H.timeToMins(form.elements[field].value);
+        person.buffer = Number(form.elements.buffer.value);
+        const saved = H.persist();
+        $("plannerActionDialog").close();
+        render();
+        if (saved) H.toast("Planning preferences saved.");
+        return;
+      }
       if (form.id === "plannerGoalForm") { e.preventDefault(); submitGoal(); return; }
     }
 
     function handlePlannerChange(e) {
       const t = e.target;
       if (!t || !t.id && !t.dataset) return;
+      if (t.form?.id === "plannerQuickEdit" && t.name === "repeat") {
+        t.form.querySelector("[data-pt-repeat-count]").hidden = ["parsed","once"].includes(t.value);
+        return;
+      }
       if (t.id === "plannerCapacity") {
         const value = clamp(Number(t.value) || 480, 120, 1080);
         state().plannerPrefs.capacityMin = value;
@@ -2366,13 +2647,15 @@
       const t = e.target;
       if (t && t.id === "plannerQuickInput") {
         quickDurationOverride = null;
+        quickEdits = null;
+        showQuickEditor(false);
         updateQuickPreview();
       }
     }
 
     function handlePlannerKeydown(e) {
       const t = e.target;
-      if (!t || !t.closest) return;
+      if (!t || !t.closest || t.closest("#plannerActionDialog")) return;
       const typing = t.matches && t.matches("input, textarea, select, [contenteditable='true']");
       const block = t.closest("#plannerTimeline [data-pt-plan]");
       if (block && !typing) {
@@ -2433,6 +2716,7 @@
     function render() {
       const week = $("week");
       if (!week) return;
+      week.dataset.plannerView = mode();
       const token = captureFocusToken();
       const selected = selectedDate();
       if (selectedPlanId) {
@@ -2441,13 +2725,15 @@
       }
       renderPeriod();
       renderWeekdays();
-      renderStats();
+      if ($("plannerQuickEdit").hidden && quickInput().value.trim()) updateQuickPreview();
+      renderDayBrief();
       renderTimeline();
       renderBanners();
       renderAgenda();
       renderCarryover();
       renderDetail();
       renderConsistency();
+      renderConsistency(true);
       renderRail();
       updateAlertsButton();
       if (lastRenderedDate !== selected) lastRenderedDate = selected;
@@ -2475,6 +2761,65 @@
       weekEl.addEventListener("change", handlePlannerChange);
       weekEl.addEventListener("input", handlePlannerInput);
       weekEl.addEventListener("keydown", handlePlannerKeydown);
+      [$("consistencyGrid"), $("todayConsistencyGrid")].forEach((grid) => grid?.addEventListener("keydown", moveConsistencyFocus));
+      const consistencyCell = (target) => target && target.closest ? target.closest("#todayConsistencyGrid [data-consistency-date], #consistencyGrid [data-consistency-date]") : null;
+      // When the pointer or keyboard focus leaves the grid, the footer goes back to the selected day.
+      const resetConsistencyFooter = (cell) => {
+        const grid = cell.closest(".consistency-grid");
+        const dashboard = grid?.id === "todayConsistencyGrid";
+        const key = dashboard ? "today" : "planner";
+        const data = consistencyData[key];
+        if (!data) return;
+        consistencyActive[key] = data.base;
+        updateConsistencyFooter(dashboard);
+      };
+      const leftGrid = (cell, related) => {
+        const grid = cell.closest(".consistency-grid");
+        return !(related && related.nodeType === 1 && grid.contains(related));
+      };
+      document.addEventListener("pointerover", (e) => {
+        const cell = consistencyCell(e.target);
+        if (!cell) return;
+        const dashboard = !!cell.closest("#todayConsistencyGrid");
+        const key = dashboard ? "today" : "planner";
+        const date = cell.getAttribute("data-consistency-date");
+        if (date && consistencyActive[key] !== date) { consistencyActive[key] = date; updateConsistencyFooter(dashboard); }
+      });
+      document.addEventListener("pointerout", (e) => {
+        const cell = consistencyCell(e.target);
+        if (cell && leftGrid(cell, e.relatedTarget)) resetConsistencyFooter(cell);
+      });
+      document.addEventListener("focusin", (e) => {
+        const cell = consistencyCell(e.target);
+        if (!cell || cell.tagName !== "BUTTON") return;
+        const dashboard = !!cell.closest("#todayConsistencyGrid");
+        consistencyActive[dashboard ? "today" : "planner"] = cell.getAttribute("data-consistency-date");
+        updateConsistencyFooter(dashboard);
+      });
+      document.addEventListener("focusout", (e) => {
+        const cell = consistencyCell(e.target);
+        if (cell && leftGrid(cell, e.relatedTarget)) resetConsistencyFooter(cell);
+      });
+      document.addEventListener("change", (e) => {
+        const select = e.target && e.target.closest ? e.target.closest("[data-consistency-category]") : null;
+        if (!select) return;
+        const value = select.value;
+        if (value === "" || CATEGORIES.includes(value)) {
+          consistencyCategory = value;
+          consistencyActive.today = ""; consistencyActive.planner = "";
+          renderConsistency(false); renderConsistency(true);
+        }
+      });
+      document.addEventListener("click", (e) => {
+        const button = e.target && e.target.closest ? e.target.closest("[data-consistency-year]") : null;
+        if (!button || button.disabled) return;
+        const todayYear = Number(H.today().slice(0, 4));
+        const base = consistencyYear == null ? todayYear : consistencyYear;
+        consistencyYear = clamp(base + Number(button.dataset.consistencyYear), CONSISTENCY_MIN_YEAR, CONSISTENCY_MAX_YEAR);
+        consistencyActive.today = ""; consistencyActive.planner = "";
+        renderConsistency(false); renderConsistency(true);
+        button.closest("[data-consistency-scope]")?.querySelector('[data-consistency-year="' + button.dataset.consistencyYear + '"]')?.focus({ preventScroll: true });
+      });
       weekEl.addEventListener("pointerdown", onPointerDown);
       weekEl.addEventListener("dblclick", handlePlannerDblClick);
     }
@@ -2508,6 +2853,11 @@
 
     render();
 
-    return { render, enter, checkReminders };
+    return { render, enter, checkReminders, focusStatus, focus(action,id,minutes) {
+      if (action === "resume") { const f = state().plannerFocus; if (f) focusStart(f.planId,f.targetMin); }
+      else if (action === "start") focusStart(id,minutes);
+      else if (action === "pause") focusPause();
+      else if (action === "stop") focusStop();
+    } };
   };
 })();

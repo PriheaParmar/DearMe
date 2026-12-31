@@ -206,10 +206,10 @@ window.createMoodStudio = function createMoodStudio(api) {
       const tags = document.createElement("small");
       tags.textContent = [...(Array.isArray(entry.tags) ? entry.tags : []), ...(Array.isArray(entry.triggers) ? entry.triggers : [])].join(" · ");
       const remove = button("Remove", () => {
-        w.logs.mood = w.logs.mood.filter((item) => item.id !== entry.id);
+        if (!window.confirm("Remove this mood check-in and its journal note?")) return;
         if (editId === entry.id) resetForm();
-        api.persist(); api.refresh();
-        setStatus("Check-in removed.");
+        setStatus("");
+        api.deleteCheckin(entry.id);
       });
       row.append(summary, tags, remove);
       host.append(row);
@@ -274,7 +274,7 @@ window.createMoodStudio = function createMoodStudio(api) {
       return map;
     };
     const sleep = new Map();
-    (w.logs.sleep || []).forEach((entry) => { if (entry.date && Number.isFinite(Number(entry.actual))) sleep.set(entry.date, Number(entry.actual)); });
+    (w.logs.sleep || []).forEach((entry) => { if (!entry.nap && entry.date && Number.isFinite(Number(entry.actual))) sleep.set(entry.date, Number(entry.actual)); });
     const screen = new Map();
     byMood.forEach((entries,date) => {
       const values = entries.map((entry) => entry.screen).filter(Number.isFinite);
