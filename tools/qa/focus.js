@@ -21,6 +21,17 @@ async function verify(browser, profile, width, reducedMotion) {
       if (!localStorage.getItem(key)) {
         localStorage.setItem(key, JSON.stringify({ schema: 2, view: profile, profileSetup: { profile } }));
       }
+      window.focusAudioTest = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      const stop = AudioBufferSourceNode.prototype.stop;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        window.focusAudioTest.push({ action: "start", loop: this.loop, duration: this.buffer.duration });
+        return start.apply(this, args);
+      };
+      AudioBufferSourceNode.prototype.stop = function (...args) {
+        window.focusAudioTest.push({ action: "stop" });
+        return stop.apply(this, args);
+      };
     }, { profile, key: storageKey });
     await page.goto(entry + "#/focus");
     const find = selector => page.locator(selector);
@@ -35,17 +46,39 @@ async function verify(browser, profile, width, reducedMotion) {
     const full = "#focusFullscreen";
     const wind = find(scene + " .focus-vine-near");
     const tick = async ms => { await page.clock.fastForward(ms); await page.clock.fastForward(500); };
+    const recordedAudio = () => page.evaluate(() => window.focusAudioTest);
+    const weather = place => find(place + " [data-focus-weather]");
+    const sound = place => find(place + " [data-focus-sound]");
 
     assert.equal(await visibleStudent(profile).isVisible(), true);
     assert.equal(await visibleStudent(other).isVisible(), false);
     assert.equal(await color(scene), 0);
     assert.equal(await text(clock), "25:00");
     assert.equal(await wind.evaluate(el => getComputedStyle(el).animationName), reducedMotion === "reduce" ? "none" : "focus-breeze");
+    const controlPanel = "#focusGarden";
+    await weather(controlPanel).selectOption("rain");
+    assert.equal(await find(scene + " [data-focus-world]").getAttribute("data-weather"), "rain");
+    assert.equal(await find(scene + " .focus-window-weather i").first().evaluate(el => getComputedStyle(el).animationName),
+      reducedMotion === "reduce" ? "none" : "window-rain");
+    assert.deepEqual(await recordedAudio(), []);
     await find("#focusGardenCompany").selectOption("together");
     assert.equal(await visibleStudent("poppy").isVisible(), true);
     assert.equal(await visibleStudent("tany").isVisible(), true);
     await find("#focusGardenMinutes").selectOption("15");
     await click("#focusOpenFull");
+    assert.equal(await weather(full).inputValue(), "rain");
+    await weather(full).selectOption("snow");
+    assert.equal(await weather(controlPanel).inputValue(), "snow");
+    await weather(full).selectOption("wind");
+    assert.equal(await find(full + " .focus-vine-near").evaluate(el => getComputedStyle(el).animationName),
+      reducedMotion === "reduce" ? "none" : "focus-wind");
+    await weather(full).selectOption("rain");
+    await sound(full).selectOption("pink");
+    await page.waitForFunction(() => window.focusAudioTest.length > 0, null, { polling: 100 });
+    assert.deepEqual((await recordedAudio())[0], { action: "start", loop: true, duration: 12 });
+    assert.equal(await sound(controlPanel).inputValue(), "pink");
+    await sound(full).selectOption("brown");
+    assert.deepEqual((await recordedAudio()).map(item => item.action), ["start","stop","start"]);
     assert.equal(await find("#focusFullCompany").inputValue(), "together");
     assert.equal(await find("#focusFullMinutes").inputValue(), "15");
     assert.equal(await visibleStudent("poppy", true).isVisible(), true);
@@ -55,6 +88,7 @@ async function verify(browser, profile, width, reducedMotion) {
     await tick(450000);
     assert.ok(Math.abs(await color(full) - 0.5) < 0.01);
     await click("#focusFullPause");
+    assert.equal((await recordedAudio()).at(-1).action, "stop");
     assert.equal(await wind.evaluate(el => getComputedStyle(el).animationPlayState), "paused");
     const paused = await color(full);
     const pausedClock = await text("#focusFullClock");
@@ -70,6 +104,8 @@ async function verify(browser, profile, width, reducedMotion) {
     assert.equal(await find(full).isHidden(), true);
     await page.reload();
     assert.equal(await color(scene), paused);
+    assert.equal(await weather(controlPanel).inputValue(), "rain");
+    assert.equal(await sound(controlPanel).inputValue(), "off");
     assert.equal(await visibleStudent(other).isVisible(), true);
     assert.equal(await text("#focusGardenPause"), "Resume");
     await find(scene + " img").evaluateAll(async images => {
@@ -105,9 +141,25 @@ async function verify(browser, profile, width, reducedMotion) {
     assert.equal((await saved()).plannerFocus.planId, linked.id);
     assert.equal((await saved()).plannerFocus.company, "together");
     assert.equal(await text("#focusGardenSession"), linked.title);
+    await page.goto(entry + "#/today");
+    const pose = find("#heroPose");
+    const poseImage = find("#heroMain");
+    const original = await poseImage.getAttribute("src");
+    const poses = new Set([original]);
+    for (let i = 0; i < 5; i++) {
+      if (i === 2) await pose.press("Enter");
+      else if (i === 3) await pose.press("Space");
+      else await pose.click();
+      await poseImage.evaluate(image => image.decode());
+      poses.add(await poseImage.getAttribute("src"));
+    }
+    assert.equal(poses.size, 6);
+    assert.equal(await text("#poseCount"), "6 / 6");
+    await pose.click();
+    assert.equal(await poseImage.getAttribute("src"), original);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
-    console.log(`Focus modes, wind, colour, pause, reload and completion passed for ${profile} at ${width}px.`);
+    console.log(`Focus weather, audio, timer and all six greeting poses passed for ${profile} at ${width}px.`);
   } finally {
     await context.close();
   }

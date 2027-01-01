@@ -18,17 +18,25 @@ window.createFocusGarden = function createFocusGarden(api) {
   let lastPlans = "", lastHistory = "", lastFullPlans = "", lastFullHistory = "";
   let returnFocus = null;
 
+  const driftingWeather = Array.from({ length: 26 }, (_, index) => {
+    const x = (index * 43 + 11) % 100;
+    return `<i style="--x:${x}%;--still-y:${(index * 37 + 8) % 95}%;--travel:${24 + index % 6 * 11}px;--delay:${-(index * 1.17 % 8)}s;--speed:${1 + (index % 7) * .2}"></i>`;
+  }).join("");
   for (const world of document.querySelectorAll("[data-focus-world]")) {
     world.innerHTML = `<div class="focus-art">
       <img class="focus-room" src="public/art/focus-room.webp" alt="" loading="lazy" draggable="false">
+      <div class="focus-window-weather">${driftingWeather}</div>
       <div class="focus-room-glow"></div>
       <img class="focus-vine focus-vine-near" src="public/art/focus-vine.webp" alt="" loading="lazy" draggable="false">
       <img class="focus-vine focus-vine-far" src="public/art/focus-vine.webp" alt="" loading="lazy" draggable="false">
-      <div class="focus-student focus-poppy"><img src="public/art/focus-study-poppy.webp" alt="" loading="lazy" draggable="false"></div>
-      <div class="focus-student focus-tany"><img src="public/art/focus-study-tany.webp" alt="" loading="lazy" draggable="false"></div>
+      <div class="focus-student focus-poppy"><img src="public/art/focus-perched-poppy.webp" alt="" loading="lazy" draggable="false"></div>
+      <div class="focus-student focus-tany"><img src="public/art/focus-perched-tany.webp" alt="" loading="lazy" draggable="false"></div>
       <div class="focus-air"><i></i><i></i><i></i><i></i></div>
     </div>`;
   }
+
+  const visible = () => !document.hidden && (!full.hidden || document.body.dataset.page === "focus");
+  const atmosphere = window.createFocusAtmosphere(visible, () => api.timer()?.running === false);
 
   function formatTime(ms) {
     const seconds = Math.ceil(Math.max(0, ms) / 1000);
@@ -69,7 +77,8 @@ window.createFocusGarden = function createFocusGarden(api) {
     el("focusGardenStage").textContent = stageText;
     el("focusFullStage").textContent = stageText;
     const studying = studyMode === "together" ? "Poppy and Tany studying together." : (profile === "tany" ? "Tany" : "Poppy") + " studying at the desk.";
-    scene.setAttribute("aria-label", studying + " " + stageText + ".");
+    scene.setAttribute("aria-label", studying + " " + atmosphere.weatherLabel() + " outside. " + stageText + ".");
+    atmosphere.syncPlayback();
     const sessionTitle = active?.title || (active ? "Focus session" : "Make time to focus");
     el("focusGardenSession").textContent = sessionTitle;
     el("focusFullSession").textContent = sessionTitle;
@@ -161,6 +170,7 @@ window.createFocusGarden = function createFocusGarden(api) {
     if (full.hidden) return;
     full.hidden = true;
     document.documentElement.classList.remove("focus-full-open");
+    atmosphere.syncPlayback();
     if (document.fullscreenElement) {
       try {
         const exit = document.exitFullscreen();
@@ -211,6 +221,10 @@ window.createFocusGarden = function createFocusGarden(api) {
     if (!document.fullscreenElement && !full.hidden) closeFullscreen();
   });
 
-  setInterval(() => { if (document.body.dataset.page === "focus" || !full.hidden) render(); },500);
+  window.addEventListener("hashchange", () => queueMicrotask(atmosphere.syncPlayback));
+  setInterval(() => {
+    if (visible()) render();
+    else atmosphere.syncPlayback();
+  }, 500);
   return {render, openFullscreen, closeFullscreen, isFullscreenOpen: () => !full.hidden};
 };

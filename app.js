@@ -109,6 +109,7 @@
     ]
   };
   const poseIndex = { poppy: 0, tany: 0 };
+  const preloadedPoses = new Set();
 
   const PROFILES = {
     poppy: {
@@ -781,8 +782,8 @@
     fn();
   }
 
-  function pushWaterUndo(fn) {
-    const stack = waterUndoStacks[state.view] || (waterUndoStacks[state.view] = []);
+  function pushUndoEntry(stacks, fn) {
+    const stack = stacks[state.view] || (stacks[state.view] = []);
     let used = false;
     const entry = () => {
       if (used) return;
@@ -796,11 +797,18 @@
     return entry;
   }
 
-  function undoWater() {
-    const stack = waterUndoStacks[state.view] || [];
+  function undoEntry(stacks) {
+    const stack = stacks[state.view] || [];
     const entry = stack[stack.length - 1];
     if (entry) entry();
   }
+
+  // Food logs share one short history per profile (protein, calories and the other plate metrics).
+  const foodUndoStacks = { poppy: [], tany: [] };
+  const pushWaterUndo = (fn) => pushUndoEntry(waterUndoStacks, fn);
+  const pushFoodUndo = (fn) => pushUndoEntry(foodUndoStacks, fn);
+  const undoWater = () => undoEntry(waterUndoStacks);
+  const undoFood = () => undoEntry(foodUndoStacks);
 
   function burst(originEl, big) {
     if (prefersReduced()) return;
@@ -939,9 +947,7 @@
     $("#heroName").textContent = p.heroEm;
     main.dataset.who = state.view;
     main.src = POSES[state.view][poseIndex[state.view]].src;
-    main.setAttribute("aria-label", p.name + " — tap for another pose");
-    main.alt = "";
-    $("#poseCount").textContent = (poseIndex[state.view] + 1) + " / " + POSES[state.view].length;
+    updatePoseLabel(state.view);
 
     // The letter is from the other profile.
     const other = PROFILES[partnerKey];
@@ -972,13 +978,31 @@
     }
   }
 
-  function cyclePose(charEl) {
-    const who = charEl && charEl.dataset ? charEl.dataset.who : "";
-    if (!POSES[who]) return;
+  function updatePoseLabel(who) {
+    const current = poseIndex[who] + 1;
+    const total = POSES[who].length;
+    $("#poseCount").textContent = current + " / " + total;
+    $("#heroPose").setAttribute("aria-label", "Change " + persona().name + "’s pose. Pose " + current + " of " + total);
+  }
+
+  function preloadPoses() {
+    const who = state.view;
+    if (preloadedPoses.has(who)) return;
+    preloadedPoses.add(who);
+    for (const { src } of POSES[who]) {
+      const image = new Image();
+      image.src = src;
+    }
+  }
+
+  function cyclePose() {
+    const who = state.view;
+    const charEl = $("#heroMain");
+    preloadPoses();
     poseIndex[who] = (poseIndex[who] + 1) % POSES[who].length;
     const pose = POSES[who][poseIndex[who]];
     charEl.src = pose.src;
-    $("#poseCount").textContent = (poseIndex[who] + 1) + " / " + POSES[who].length;
+    updatePoseLabel(who);
     if (!prefersReduced() && charEl.animate) {
       charEl.getAnimations().filter((animation) => animation.id === "pose-transition").forEach((animation) => animation.cancel());
       const animation = charEl.animate([
@@ -1777,6 +1801,40 @@
     host.innerHTML = dots.map((d) => '<i class="particle" style="--x:' + d[0] + '%;--y:' + d[1] + '%;--s:' + d[2] + 'px;--d:' + d[3] + 's;--delay:' + d[4] + 's;--dx:' + d[5] + 'px"></i>').join("");
   }
 
+  function kcalChipIcon(kind) {
+    const wrap = (inner) => '<svg viewBox="0 0 32 34" aria-hidden="true" focusable="false">' + inner + '</svg>';
+    const shadow = '<ellipse class="kc-shadow" cx="16" cy="30.5" rx="8.6" ry="1.8"/>';
+    if (kind === "snack") {
+      // A cookie with a bite out of the corner and a couple of stray crumbs.
+      return wrap('<defs><mask id="kcalBite" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="34">'
+        + '<circle cx="16" cy="17.4" r="10" fill="#fff"/><circle cx="24.2" cy="9.4" r="4.4" fill="#000"/><circle cx="29" cy="15.2" r="3.2" fill="#000"/></mask></defs>'
+        + shadow
+        + '<g mask="url(#kcalBite)"><circle class="kc-snack" cx="16" cy="17.4" r="10"/>'
+        + '<path class="kc-snack-shine" d="M9.2 15.6a7.2 7.2 0 0 1 4.8-5.1"/></g>'
+        + '<circle class="kc-bit" cx="12.3" cy="14.2" r="1.5"/><circle class="kc-bit" cx="17.6" cy="13" r="1.25"/>'
+        + '<circle class="kc-bit" cx="14.6" cy="19.6" r="1.6"/><circle class="kc-bit" cx="19.6" cy="18.2" r="1.35"/>'
+        + '<circle class="kc-bit" cx="12" cy="23" r="1.15"/><circle class="kc-bit" cx="17.2" cy="23.6" r="1.3"/>'
+        + '<circle class="kc-crumb" cx="27.2" cy="22" r="1.2"/><circle class="kc-crumb" cx="24.6" cy="25.6" r=".8"/>');
+    }
+    // A little serving cloche with steam rising off it.
+    return wrap(shadow
+      + '<path class="kc-steam" d="M12.2 6.4c-1.1-1.3.9-2.2-.2-3.7"/>'
+      + '<path class="kc-steam" d="M19.8 6.2c-1.1-1.3.9-2.2-.2-3.7"/>'
+      + '<rect class="kc-base" x="3.6" y="25.4" width="24.8" height="3.3" rx="1.65"/>'
+      + '<path class="kc-dome" d="M6.4 25.4a9.6 9.6 0 0 1 19.2 0z"/>'
+      + '<circle class="kc-knob" cx="16" cy="13.2" r="1.9"/>'
+      + '<path class="kc-shine" d="M9.4 23.2a6.8 6.8 0 0 1 4.4-5.2"/>');
+  }
+  function pulseKcalChip(amount) {
+    const button = document.querySelector('.well-protein .kcal-chip[data-well-add="' + amount + '"]');
+    if (!button || prefersReduced()) return;
+    button.classList.remove("is-popping");
+    void button.offsetWidth;
+    button.classList.add("is-popping");
+    clearTimeout(button._popTimer);
+    button._popTimer = setTimeout(() => button.classList.remove("is-popping"), 720);
+  }
+
   function renderProtein(w) {
     const cfg = careCfg(w);
     const p = persona();
@@ -1813,9 +1871,25 @@
       btn.classList.toggle("is-on", on);
       btn.setAttribute("aria-selected", on ? "true" : "false");
     });
-    const chips = { protein: [[20, "Snack +20 g"], [30, "Meal +30 g"]], calories: [[100, "Snack +100 kcal"], [300, "Meal +300 kcal"]], fibre: [[5, "+5 g"], [10, "+10 g"]], calcium: [[100, "+100 mg"], [250, "+250 mg"]] };
+    const chips = {
+      protein: [[20, "Snack +20 g", "snack"], [30, "Meal +30 g", "meal"]],
+      calories: [[100, "Snack +100 kcal", "snack"], [300, "Meal +300 kcal", "meal"]],
+      fibre: [[5, "+5 g", "snack"], [10, "+10 g", "meal"]],
+      calcium: [[100, "+100 mg", "snack"], [250, "+250 mg", "meal"]]
+    };
     const quick = $("#proteinQuick");
-    if (quick) quick.innerHTML = chips[metric].map((c) => '<button class="chip-btn" type="button" data-well-add="' + c[0] + '">' + esc(c[1]) + "</button>").join("");
+    if (quick) {
+      const unitWord = metric === "calories" ? "kilocalories" : st.unit === "g" ? "grams" : "milligrams";
+      quick.innerHTML = chips[metric].map((c) => {
+        const extra = c[1].indexOf("Snack") === 0 ? "a snack" : c[1].indexOf("Meal") === 0 ? "a meal" : "a quick add";
+        const aria = "Add " + fmtInt(c[0]) + " " + unitWord + ", " + extra;
+        return '<button class="chip-btn kcal-chip kcal-chip--' + c[2] + '" type="button" data-well-add="' + c[0] + '" aria-label="' + esc(aria) + '" title="' + esc(aria) + '">'
+          + '<span class="kcal-chip-burst" aria-hidden="true"><i></i><i></i><i></i></span>'
+          + '<span class="kcal-chip-art" aria-hidden="true">' + kcalChipIcon(c[2]) + '</span>'
+          + '<span class="kcal-chip-text">' + esc(c[1]) + '</span>'
+          + "</button>";
+      }).join("");
+    }
     const input = $("#proteinInput");
     if (input) { input.placeholder = "Enter " + st.unit; input.max = metric === "calories" ? "2000" : (metric === "calcium" ? "3000" : "300"); input.step = metric === "calcium" ? "50" : (metric === "calories" ? "10" : "1"); }
     let status;
@@ -1828,6 +1902,8 @@
     setText("#proteinFoot", entries.length ? entries.length + (entries.length === 1 ? " entry" : " entries") + " today." : "No entries yet.");
     const reset = $("#proteinReset");
     if (reset) reset.hidden = !(st.value > 0) && !(w.logs[metric] || []).length;
+    const undoBtn = $("#proteinUndo");
+    if (undoBtn) undoBtn.hidden = !(foodUndoStacks[state.view] || []).length;
     renderLog("#proteinLog", "#proteinLogCount", entries, (e) => st.label + " · " + esc(e.unitText) + (e.meal ? " · " + esc(e.meal) : "") + " · " + esc(e.at || ""), st.unit);
   }
   function logProteinActive(amount, originEl, selectedMetric, meal) {
@@ -1846,8 +1922,9 @@
     if (metric === "protein") w.protein = next; else w.nutrients[metric] = next;
     w.logs[metric].push({ id: uid("n"), kind: metric, amount: added, at: nowHM(), date: planDateKey(), ...(meal ? {meal:cleanText(meal,100)} : {}) });
     persist();
+    const undo = pushFoodUndo(undoSnapshot(snap));
     renderWellness();
-    const undo = undoSnapshot(snap);
+    if (originEl && originEl.classList && originEl.classList.contains("kcal-chip")) pulseKcalChip(added);
     if (prev < st.target && next >= st.target) { burst(originEl || $("#proteinBody"), true); toast(st.label + " target met — " + fmtInt(st.target) + " " + st.unit + " logged.", undo); }
     else toast(metric === "calories" ? "Added " + fmtInt(added) + " kcal." : "Added " + fmtInt(added) + " " + st.unit + " of " + st.label.toLowerCase() + ".", undo);
   }
@@ -1863,9 +1940,10 @@
     if (e.date === planDateKey()) {
       if (metric === "protein") w.protein = Math.max(0, w.protein - (Number(e.amount) || 0)); else w.nutrients[metric] = Math.max(0, w.nutrients[metric] - (Number(e.amount) || 0));
     }
+    const undo = pushFoodUndo(undoSnapshot(snap));
     persist();
     renderWellness();
-    toast("Removed " + fmtInt(e.amount) + " " + (NUTRIENTS[metric] ? NUTRIENTS[metric].unit : "") + (metric === "calories" ? "." : " of " + (NUTRIENTS[metric] ? NUTRIENTS[metric].label.toLowerCase() : metric) + "."), undoSnapshot(snap));
+    toast("Removed " + fmtInt(e.amount) + " " + (NUTRIENTS[metric] ? NUTRIENTS[metric].unit : "") + (metric === "calories" ? "." : " of " + (NUTRIENTS[metric] ? NUTRIENTS[metric].label.toLowerCase() : metric) + "."), undo);
   }
   function setProteinMetric(metric) {
     const w = wellState();
@@ -3270,6 +3348,7 @@
       return true;
     }
     if (t.closest("#waterUndo")) { undoWater(); return true; }
+    if (t.closest("#proteinUndo")) { undoFood(); return true; }
     const wellReset = t.closest("[data-well-reset]");
     if (wellReset) {
       const kind = wellReset.dataset.wellReset;
@@ -3366,7 +3445,7 @@
       else { w.nutrients[m] = 0; w.logs[m] = w.logs[m].filter((entry) => entry.date !== planDateKey()); }
     } else if (kind === "move") { w.move = 0; w.logs.move = []; }
     else return;
-    const undo = kind === "water" ? pushWaterUndo(undoSnapshot(snap)) : null;
+    const undo = kind === "water" ? pushWaterUndo(undoSnapshot(snap)) : kind === "protein" ? pushFoodUndo(undoSnapshot(snap)) : null;
     persist();
     renderWellness();
     if (!label) label = kind === "water" ? "Water log cleared." : kind === "protein" ? "Nutrient log cleared." : "Run history cleared.";
@@ -5864,8 +5943,7 @@
     const cmdEl = t.closest(".palette-item");
     if (cmdEl) { runCommand(paletteItems[Number(cmdEl.dataset.cmd)]); return; }
 
-    const charEl = t.closest(".hero-art .char");
-    if (charEl) { cyclePose(charEl); return; }
+    if (t.closest("#heroPose")) { cyclePose(); return; }
 
     if (t.closest("#sidebarToggle")) { toggleSidebar(); return; }
     if (t.closest("#noteToggle") || (noteSealed && t.closest(".note-letter"))) { toggleNote(); return; }
@@ -6009,10 +6087,6 @@
       else closePopover();
       return;
     }
-    if (!openOverlay && (key === "Enter" || key === " ") && e.target instanceof Element) {
-      const focusedChar = e.target.closest(".hero-art .char");
-      if (focusedChar) { e.preventDefault(); cyclePose(focusedChar); return; }
-    }
     if (openOverlay && key === "Tab") {
       const list = $$(FOCUSABLE, openOverlay.el).filter((el) => el.getClientRects().length > 0);
       if (!list.length) { e.preventDefault(); return; }
@@ -6085,6 +6159,8 @@
   }
 
   function bindEvents() {
+    $("#heroPose").addEventListener("pointerenter", preloadPoses);
+    $("#heroPose").addEventListener("focus", preloadPoses);
     const selectPeriodButton = (event) => {
       const day = event.target.closest("[data-period-date]");
       if (day) {

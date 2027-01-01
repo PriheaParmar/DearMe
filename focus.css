@@ -49,6 +49,80 @@ body[data-page=focus] #main > [data-page]:not([data-page=focus]) { display:none;
   border-radius:0;
   -webkit-user-drag:none;
 }
+.focus-window-weather {
+  position:absolute;
+  left:71.4%;
+  top:3.15%;
+  width:21.7%;
+  height:60%;
+  z-index:1;
+  overflow:hidden;
+  clip-path:polygon(0 31%, 5% 20%, 15% 11%, 28% 5%, 44% 1%, 59% 0, 74% 5%, 87% 14%, 95% 25%, 100% 38%, 100% 100%, 0 96%);
+  opacity:0;
+  transition:opacity .8s ease, background-color .8s ease;
+}
+.focus-window-weather i {
+  position:absolute;
+  left:var(--x);
+  top:-12%;
+  animation-delay:var(--delay);
+  animation-iteration-count:infinite;
+  animation-timing-function:linear;
+  opacity:.7;
+}
+[data-weather="rain"] .focus-window-weather {
+  opacity:1;
+  background:linear-gradient(160deg,#52688690,#26334b8a 60%,#19293561);
+}
+[data-weather="rain"] .focus-window-weather i {
+  width:1px;
+  height:7%;
+  background:linear-gradient(transparent,#dae5f08f);
+  animation-name:window-rain;
+  animation-duration:calc(.52s * var(--speed));
+}
+@keyframes window-rain {
+  from { top:-12%; translate:8px 0; rotate:13deg; }
+  to { top:109%; translate:-27px 0; rotate:13deg; }
+}
+[data-weather="snow"] .focus-window-weather {
+  opacity:1;
+  background:linear-gradient(160deg,#d6ebfb68,#b9c4dc46 64%,#e0e5ee6c);
+}
+[data-weather="snow"] .focus-window-weather i {
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  background:#fff9;
+  box-shadow:0 0 5px #f8fcff82;
+  animation-name:window-snow;
+  animation-duration:calc(4.7s * var(--speed));
+}
+[data-weather="snow"] .focus-window-weather i:nth-child(3n) { width:2px; height:2px; background:#fff7; }
+@keyframes window-snow {
+  0% { top:-8%; translate:0 0; }
+  44% { translate:calc(var(--travel) * -.32) 0; }
+  100% { top:107%; translate:var(--travel) 0; }
+}
+[data-weather="wind"] .focus-window-weather {
+  opacity:1;
+  background:linear-gradient(157deg,#f7df9c42,transparent 65%,#7a805544);
+}
+[data-weather="wind"] .focus-window-weather i {
+  top:calc(var(--x) * .86);
+  left:-8%;
+  width:7px;
+  height:3px;
+  border-radius:90% 8%;
+  background:#b5b489a6;
+  animation-name:window-leaf;
+  animation-duration:calc(5s * var(--speed));
+}
+[data-weather="wind"] .focus-window-weather i:nth-child(2n) { display:none; }
+@keyframes window-leaf {
+  from { left:-8%; translate:0 16px; rotate:11deg; }
+  to { left:112%; translate:0 calc(0px - var(--travel)); rotate:119deg; }
+}
 .focus-room-glow {
   position:absolute;
   inset:0;
@@ -73,18 +147,26 @@ body[data-page=focus] #main > [data-page]:not([data-page=focus]) { display:none;
   animation:focus-breeze 9s ease-in-out infinite;
 }
 .focus-vine-far { height:31%; top:-7%; left:90%; transform:scaleX(-1); opacity:.82; animation-delay:-4s; }
+[data-weather="wind"] .focus-vine { animation-name:focus-wind; animation-duration:6s; }
+[data-weather="rain"] .focus-vine { animation-duration:11s; }
+[data-weather="snow"] .focus-vine { animation-duration:13s; }
 @keyframes focus-breeze {
   0%,100% { rotate:-2deg; }
   36% { rotate:3deg; }
   69% { rotate:0deg; }
 }
+@keyframes focus-wind {
+  0%,100% { rotate:-3deg; }
+  36% { rotate:6deg; }
+  69% { rotate:-1deg; }
+}
 .focus-student {
   position:absolute;
-  bottom:19%;
+  bottom:2%;
   left:69%;
   z-index:2;
-  width:22%;
-  height:43%;
+  width:26%;
+  height:49%;
   transform:translateX(-50%);
   display:none;
   align-items:flex-end;
@@ -94,8 +176,8 @@ body[data-page=focus] #main > [data-page]:not([data-page=focus]) { display:none;
 .focus-student::before {
   content:"";
   position:absolute;
-  inset:auto 10% 1% 10%;
-  height:5%;
+  inset:auto 16% 31% 16%;
+  height:7%;
   border-radius:50%;
   background:#45223180;
   filter:blur(6px);
@@ -108,7 +190,7 @@ body[data-page=focus] #main > [data-page]:not([data-page=focus]) { display:none;
   object-fit:contain;
   object-position:center bottom;
   filter:brightness(.91) drop-shadow(0 3px 3px #33202a5c);
-  transform-origin:50% 95%;
+  transform-origin:50% 68%;
   animation:focus-study-breath 6s ease-in-out infinite;
 }
 .focus-tany img { animation-delay:-2.5s; }
@@ -138,7 +220,7 @@ body[data-page=focus] #main > [data-page]:not([data-page=focus]) { display:none;
   25%,65% { opacity:.6; }
   100% { transform:translate(-67px,-23px); opacity:0; }
 }
-:is(.focus-garden-scene,#focusFullscreen)[data-state="paused"] :is(.focus-room-glow,.focus-vine,.focus-student img,.focus-air i) { animation-play-state:paused; }
+:is(.focus-garden-scene,#focusFullscreen)[data-state="paused"] :is(.focus-room-glow,.focus-vine,.focus-student img,.focus-air i,.focus-window-weather i) { animation-play-state:paused; }
 
 .focus-garden-stage-wrap { position:absolute; left:14px; right:14px; bottom:10px; z-index:3; display:grid; gap:6px; justify-items:start; pointer-events:none; }
 .focus-garden-stage { font-size:12px; font-weight:600; line-height:1.2; color:#fff; text-shadow:0 1px 6px rgba(20,24,32,.8); }
@@ -160,6 +242,27 @@ body[data-page=focus] #main > [data-page]:not([data-page=focus]) { display:none;
 .focus-garden-history ul { margin:8px 0 0; padding:0; list-style:none; }
 .focus-garden-history li { display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); font-size:13px; color:var(--ink-2); }
 .focus-garden-history li:last-child { border:0; }
+.focus-atmosphere {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 12px;
+  margin-top:13px;
+  padding-top:12px;
+  border-top:1px solid var(--line);
+}
+.focus-atmosphere label { display:grid; gap:4px; font-size:12px; color:var(--ink-2); }
+.focus-atmosphere select {
+  min-height:35px;
+  min-width:92px;
+  padding:5px 8px;
+  border:1px solid var(--field-border);
+  border-radius:6px;
+  background:var(--field-bg);
+  color:var(--ink);
+  font:inherit;
+}
+.focus-atmosphere input[type="range"] { width:92px; min-height:34px; accent-color:var(--accent); }
+.focus-audio-status { flex-basis:100%; margin:0; font-size:12px; }
 
 /* Fullscreen focus space: the study photo fills the screen, with the clock and controls over it. */
 #focusFullscreen {
@@ -207,6 +310,13 @@ html.focus-full-open, html.focus-full-open body { overflow:hidden!important; }
 .focus-full-meter { width:min(240px,60vw); background:rgba(255,255,255,.24); }
 .focus-full-history { font-size:12px; color:rgba(255,255,255,.7); }
 .focus-full-history:empty { display:none; }
+.focus-full .focus-atmosphere { border-color:#ffffff30; }
+.focus-full .focus-atmosphere label { color:#fff; }
+.focus-full .focus-atmosphere select {
+  color:#fff; border-color:#ffffff51; background:#20152fbb;
+}
+.focus-full .focus-atmosphere select option { color:#241733; background:#fff; }
+.focus-full .focus-atmosphere input[type="range"] { accent-color:#bdade8; }
 
 @media(max-width:660px) {
   .focus-garden-grid { grid-template-columns:minmax(0,1fr); }
@@ -226,10 +336,13 @@ html.focus-full-open, html.focus-full-open body { overflow:hidden!important; }
   .focus-full-primary { padding:12px 22px; }
 }
 @media(prefers-reduced-motion:reduce) {
-  :is(.focus-art,.focus-room-glow,.focus-garden-meter span,.focus-vine,.focus-student img,.focus-air i) { transition:none; animation:none; }
+  :is(.focus-art,.focus-room-glow,.focus-garden-meter span,.focus-vine,.focus-student img,.focus-air i,.focus-window-weather,.focus-window-weather i) { transition:none; animation:none; }
+  [data-weather] .focus-vine, [data-weather] .focus-window-weather i { animation:none; }
+  [data-weather] .focus-window-weather i { top:var(--still-y); left:var(--x); }
   .focus-full-primary { transition:none; }
   .focus-full-primary:hover { transform:none; }
 }
-html.gentle-motion :is(.focus-art,.focus-room-glow,.focus-garden-meter span,.focus-vine,.focus-student img,.focus-air i) { transition:none; animation:none; }
+html.gentle-motion :is(.focus-art,.focus-room-glow,.focus-garden-meter span,.focus-vine,.focus-student img,.focus-air i,.focus-window-weather,.focus-window-weather i) { transition:none; animation:none; }
+html.gentle-motion [data-weather] .focus-window-weather i { top:var(--still-y); left:var(--x); }
 html.gentle-motion .focus-full-primary { transition:none; }
 html.gentle-motion .focus-full-primary:hover { transform:none; }

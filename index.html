@@ -241,7 +241,9 @@
           <div class="hero-art">
             <span class="stage-glow" aria-hidden="true"></span>
             <span class="stage-arch" aria-hidden="true"></span>
-            <img class="char char-main" id="heroMain" src="public/art/poppy-twirl.png" alt="" role="button" tabindex="0" aria-label="Poppy — tap for another pose" title="Change pose" />
+            <button class="hero-pose" id="heroPose" type="button" aria-label="Change Poppy’s pose" title="Change pose">
+              <img class="char char-main" id="heroMain" src="public/art/poppy-twirl.png" alt="" draggable="false" />
+            </button>
             <span class="pose-count" id="poseCount" aria-hidden="true"></span>
           </div>
 
@@ -550,7 +552,7 @@
                     <button class="chip-btn" type="button" data-well-add="250">+250 ml</button>
                     <button class="chip-btn" type="button" data-well-add="500">+500 ml</button>
                   </div>
-                  <button class="link-btn well-undo" id="waterUndo" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-reset"></use></svg><span>Undo</span></button>
+                  <button class="link-btn well-undo" id="waterUndo" type="button" hidden aria-label="Undo last water change" title="Undo last water change"><svg class="ico" aria-hidden="true"><use href="#i-reset"></use></svg><span>Undo</span></button>
                   <form class="well-form" id="waterForm" data-well-form="water" novalidate>
                     <label class="well-entry" id="waterEntry">
                       <span class="sr-only">Custom water amount in millilitres</span>
@@ -598,23 +600,24 @@
                 <div class="vessel-readout">
                   <p class="well-figure"><strong id="proteinValue">0</strong><span class="well-goal" id="proteinGoalLabel">/ 2,000 kcal</span></p>
                   <div class="metric-tabs" id="proteinMetrics" role="tablist" aria-label="Nutrient shown on the plate">
-                    <button class="metric-tab" type="button" role="tab" data-protein-metric="protein" aria-selected="false">Protein</button>
-                    <button class="metric-tab is-on" type="button" role="tab" data-protein-metric="calories" aria-selected="true">Calories</button>
-                    <button class="metric-tab" type="button" role="tab" data-protein-metric="fibre" aria-selected="false" hidden>Fibre</button>
-                    <button class="metric-tab" type="button" role="tab" data-protein-metric="calcium" aria-selected="false" hidden>Calcium</button>
+                    <button class="metric-tab" type="button" role="tab" data-protein-metric="protein" aria-selected="false"><svg class="ico" aria-hidden="true"><use href="#i-utensils"></use></svg><span>Protein</span></button>
+                    <button class="metric-tab is-on" type="button" role="tab" data-protein-metric="calories" aria-selected="true"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.8c.6 3 4.6 4.9 4.6 9.1a4.6 4.6 0 0 1-9.2 0c0-2 1-3.2 2-4.4.3 1.5.9 2.4 1.9 2.9.4-2.7-.4-5 .7-7.6Z"/></svg><span>Calories</span></button>
+                    <button class="metric-tab" type="button" role="tab" data-protein-metric="fibre" aria-selected="false" hidden><svg class="ico" aria-hidden="true"><use href="#i-leaf"></use></svg><span>Fibre</span></button>
+                    <button class="metric-tab" type="button" role="tab" data-protein-metric="calcium" aria-selected="false" hidden><svg class="ico" aria-hidden="true"><use href="#i-bolt"></use></svg><span>Calcium</span></button>
                   </div>
                   <p class="well-status" id="proteinStatus"></p>
                   <div class="well-quick" id="proteinQuick">
                     <button class="chip-btn" type="button" data-well-add="100">Snack +100 kcal</button>
                     <button class="chip-btn" type="button" data-well-add="300">Meal +300 kcal</button>
                   </div>
+                  <button class="link-btn well-undo well-undo-food" id="proteinUndo" type="button" hidden aria-label="Undo last food log" title="Undo last food log"><svg class="ico" aria-hidden="true"><use href="#i-reset"></use></svg><span>Undo</span></button>
                   <form class="well-form" id="proteinForm" data-well-form="protein" novalidate>
                     <label class="well-entry" id="proteinEntry">
                       <span class="sr-only">Custom amount</span>
                       <input id="proteinInput" name="amount" type="number" inputmode="numeric" min="1" max="2000" step="10" placeholder="Enter kcal" autocomplete="off" />
                       <span class="well-entry-unit" id="proteinUnit">kcal</span>
                     </label>
-                    <button class="btn btn-secondary btn-small" type="submit">Add</button>
+                    <button class="btn btn-secondary btn-small" type="submit"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg><span>Add</span></button>
                   </form>
                   <p class="well-error" id="proteinError" hidden></p>
                 </div>
@@ -1219,6 +1222,7 @@
                 <button class="btn btn-primary" id="focusGardenPause" type="button">Pause</button>
                 <button class="btn btn-secondary" id="focusGardenStop" type="button">Finish session</button>
               </div>
+              <div class="focus-atmosphere" data-focus-atmosphere></div>
             </div>
           </div>
           <section class="focus-garden-history" aria-labelledby="focusGardenHistoryTitle">
@@ -1896,6 +1900,7 @@
           </label>
           <button class="focus-full-primary" type="submit"><span aria-hidden="true">▶</span> Start focus</button>
         </form>
+        <div class="focus-atmosphere" data-focus-atmosphere></div>
       </div>
       <footer class="focus-full-foot">
         <div class="focus-full-stage-wrap">
@@ -1923,6 +1928,7 @@
   <link rel="stylesheet" href="today-refinement.css" />
   <script src="care-polish.js"></script>
   <link rel="stylesheet" href="focus.css" />
+  <script src="focus-weather.js"></script>
   <script src="focus.js"></script>
   <script src="onboarding.js"></script>
   <script src="app.js"></script>
