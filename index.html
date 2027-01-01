@@ -691,7 +691,6 @@
                   <button class="sleep-clock-touch" type="button" aria-label="Light up the sleep clock"></button>
                 </div>
                 <div class="sleep-side">
-                  <span class="sleep-reading-label" id="sleepPreviewLabel">Duration preview</span>
                   <p class="sleep-readout"><strong id="sleepValue">8h 00m</strong><small id="sleepGoalSmall">of 8 h</small></p>
                   <p class="sleep-deficit" id="sleepDeficit">On target</p>
                   <div class="sleep-hand-selectors" role="group" aria-label="Select a clock hand">
@@ -702,17 +701,10 @@
                       <svg class="ico" aria-hidden="true"><use href="#i-sun"></use></svg><span>Wake <strong id="sleepWakeTime">07:00 AM</strong></span>
                     </button>
                   </div>
-                  <details class="sleep-exact-times">
-                    <summary>Enter exact times</summary>
-                    <div class="sleep-inputs">
-                      <label class="sleep-time"><span>Bed</span><input type="time" id="sleepBedInput" value="23:00" step="300" aria-label="Bedtime" /></label>
-                      <label class="sleep-time"><span>Wake</span><input type="time" id="sleepWakeInput" value="07:00" step="300" aria-label="Wake-up time" /></label>
-                    </div>
-                  </details>
                   <p class="sleep-hint" id="sleepHint">11:00 pm → 7:00 am</p>
                   <div class="sleep-tools">
                     <span class="sleep-saved" id="sleepSaved" role="status" aria-live="polite">Autosaves</span>
-                    <button class="sleep-nap-btn" type="button" id="napToggle" aria-expanded="false" aria-controls="napPopover"><svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg><span>Nap</span></button>
+                    <button class="sleep-nap-btn nap-fun-btn" type="button" id="napToggle" aria-expanded="false" aria-controls="napPopover" aria-label="Log a nap" title="Log a nap"><span class="nap-fun-ico" aria-hidden="true"><svg class="ico"><use href="#i-moon"></use></svg></span><span class="nap-fun-label">Log a nap</span><span class="nap-fun-zzz" aria-hidden="true"><i></i><i></i></span><span class="nap-fun-sparks" aria-hidden="true"><i></i><i></i><i></i></span></button>
                   </div>
                 </div>
               </div>

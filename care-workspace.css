@@ -285,3 +285,75 @@ body[data-page=care] #todayQuickFields :is(input:not([type=checkbox]),select) {
 body[data-page=care] #todayQuickFields input[type=checkbox] { min-height:0; accent-color:var(--accent-strong); }
 @media (prefers-reduced-motion:reduce) { .care-log-dialog[open] { animation:none; } }
 html.gentle-motion .care-log-dialog[open] { animation:none; }
+
+/* Sleep: a little night-sky button for logging a nap. */
+.nap-fun-btn {
+  position:relative; display:inline-flex; align-items:center; gap:7px;
+  min-height:36px; padding:5px 14px 5px 6px;
+  border:1px solid color-mix(in srgb,var(--accent-strong) 42%,var(--line));
+  border-radius:999px;
+  background:linear-gradient(135deg,var(--accent-strong) 0%,color-mix(in srgb,var(--accent) 78%,#8f7ff0) 62%,color-mix(in srgb,var(--accent) 55%,#f2c66d) 145%);
+  color:#fff; font:inherit; font-size:12.5px; font-weight:700; line-height:1; letter-spacing:.005em;
+  cursor:pointer; overflow:hidden; isolation:isolate;
+  box-shadow:0 5px 14px color-mix(in srgb,var(--accent-strong) 28%,transparent),inset 0 1px 0 rgba(255,255,255,.26);
+  transition:transform .22s cubic-bezier(.2,.9,.3,1.25),box-shadow .22s ease,filter .22s ease;
+}
+.nap-fun-btn::before {
+  content:""; position:absolute; inset:-1px; z-index:-1;
+  background:linear-gradient(112deg,transparent 30%,rgba(255,255,255,.34) 48%,transparent 64%);
+  transform:translateX(-130%); transition:transform .65s ease;
+}
+.nap-fun-btn:hover {
+  transform:translateY(-2px) rotate(-1.4deg); filter:saturate(1.1);
+  box-shadow:0 9px 20px color-mix(in srgb,var(--accent-strong) 36%,transparent),inset 0 1px 0 rgba(255,255,255,.32);
+}
+.nap-fun-btn:hover::before { transform:translateX(130%); }
+.nap-fun-btn:active { transform:translateY(0) scale(.95); }
+.nap-fun-btn:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.nap-fun-btn[aria-expanded="true"] { background:linear-gradient(135deg,var(--accent-strong),color-mix(in srgb,var(--accent) 78%,#8f7ff0)); color:#fff; }
+.nap-fun-btn.is-napping { animation:napBtnWiggle .58s cubic-bezier(.3,.8,.3,1); }
+@keyframes napBtnWiggle {
+  0% { transform:scale(1) rotate(0); }
+  28% { transform:scale(.93) rotate(-4deg); }
+  58% { transform:scale(1.07) rotate(3deg); }
+  82% { transform:scale(.98) rotate(-1deg); }
+  100% { transform:scale(1) rotate(0); }
+}
+.nap-fun-ico {
+  position:relative; display:grid; place-items:center; flex:none; width:25px; height:25px; border-radius:50%;
+  background:radial-gradient(circle at 34% 28%,#fffbe8 0%,#ffe59a 46%,#f2bd4e 100%); color:#2f235f;
+  box-shadow:inset 0 -2px 4px rgba(122,77,6,.26),0 1px 4px rgba(18,12,52,.28);
+  transition:transform .35s cubic-bezier(.2,.9,.3,1.4);
+}
+.nap-fun-btn:hover .nap-fun-ico { transform:rotate(-18deg) scale(1.08); }
+.nap-fun-ico .ico { width:14px; height:14px; stroke-width:2.15; }
+.nap-fun-zzz { position:relative; display:inline-flex; align-items:flex-start; gap:0; width:11px; height:13px; color:#ffedb5; }
+.nap-fun-zzz i { position:absolute; left:0; bottom:1px; font-style:normal; font-weight:800; font-size:9px; line-height:1; }
+.nap-fun-zzz i::before { content:"z"; }
+.nap-fun-zzz i:last-child { left:5px; bottom:6px; font-size:7px; }
+.nap-fun-zzz i:first-child { animation:napZ 2.3s ease-in-out infinite; }
+.nap-fun-zzz i:last-child { animation:napZ 2.3s ease-in-out .35s infinite; }
+@keyframes napZ { 0%,100% { opacity:.4; transform:translateY(1px); } 50% { opacity:1; transform:translateY(-2px); } }
+.nap-fun-sparks { position:absolute; inset:0; z-index:-1; pointer-events:none; }
+.nap-fun-sparks i { position:absolute; width:3px; height:3px; border-radius:50%; background:#ffeab0; opacity:.65; }
+.nap-fun-sparks i:nth-child(1) { top:5px; right:20px; animation:napSpark 2.6s ease-in-out infinite; }
+.nap-fun-sparks i:nth-child(2) { bottom:4px; left:32px; width:2px; height:2px; animation:napSpark 2.2s ease-in-out .6s infinite; }
+.nap-fun-sparks i:nth-child(3) { top:7px; left:18px; width:2px; height:2px; animation:napSpark 2.8s ease-in-out 1s infinite; }
+@keyframes napSpark { 0%,100% { opacity:.25; transform:scale(.8); } 50% { opacity:1; transform:scale(1.35); } }
+html[data-theme="tany"] .nap-fun-btn { background:linear-gradient(135deg,#1f3260 0%,#365a9c 60%,#8da6df 140%); }
+/* The live sleep card shares its narrow row with the autosave status, so keep the button compact there. */
+.sleep-tools .nap-fun-btn { gap:5px; padding:4px 10px 4px 5px; font-size:11.5px; }
+.sleep-tools .nap-fun-btn .nap-fun-ico { width:24px; height:24px; }
+.sleep-tools .nap-fun-btn .nap-fun-zzz { display:none; }
+.sleep-tools .nap-fun-btn .nap-fun-sparks i:nth-child(2) { display:none; }
+@media (max-width:360px) {
+  .nap-fun-btn { padding-right:11px; gap:5px; font-size:12px; }
+  .nap-fun-sparks { display:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .nap-fun-btn,.nap-fun-btn::before,.nap-fun-ico,.nap-fun-zzz i,.nap-fun-sparks i { animation:none!important; transition:none!important; }
+  .nap-fun-btn:hover,.nap-fun-btn:hover .nap-fun-ico { transform:none; }
+}
+html.gentle-motion .nap-fun-btn,html.gentle-motion .nap-fun-btn::before,html.gentle-motion .nap-fun-ico,
+html.gentle-motion .nap-fun-zzz i,html.gentle-motion .nap-fun-sparks i { animation:none!important; transition:none!important; }
+html.gentle-motion .nap-fun-btn:hover,html.gentle-motion .nap-fun-btn:hover .nap-fun-ico { transform:none; }

@@ -2190,9 +2190,6 @@
     if (inputWake && document.activeElement !== inputWake) inputWake.value = minsToTime(s.wake);
     setText("#sleepValue", actual > WELL_LIMITS.sleep ? "—" : fmtSleep(actual));
     setText("#sleepGoalSmall", "of " + (target / 60) + " h");
-    const savedNight = w.logs.sleep.find((entry) => entry.date === s.date && !entry.nap);
-    const matchesSaved = savedNight && savedNight.bed === s.bed && savedNight.wake === s.wake && savedNight.actual === actual;
-    setText("#sleepPreviewLabel", matchesSaved ? "Sleep logged" : "Duration preview");
     let hint = fmtClock(s.bed) + " → " + fmtClock(s.wake) + (awake ? " · " + awake + " min awake" : "");
     if (sleepEntryIssue) hint = sleepEntryIssue;
     else if (!span) hint = "Choose different bed and wake times.";
@@ -2568,6 +2565,13 @@
     pop.hidden = !open;
     btn.setAttribute("aria-expanded", String(open));
     if (open) {
+      if (!prefersReduced()) {
+        btn.classList.remove("is-napping");
+        void btn.offsetWidth;
+        btn.classList.add("is-napping");
+        clearTimeout(btn._napTimer);
+        btn._napTimer = setTimeout(() => btn.classList.remove("is-napping"), 650);
+      }
       const err = $("#napError"); if (err) { err.hidden = true; err.textContent = ""; }
       updateNapMeta();
       const start = $("#napStart"); if (start) start.focus({ preventScroll: true });
