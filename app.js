@@ -1844,7 +1844,6 @@
     const raw = st.target > 0 ? st.value / st.target : 0;
     const pct = Math.min(1, Math.max(0, raw));
     const card = $(".well-protein");
-    const compactPlate = !!(card && card.closest("#todayCareMirror"));
     if (card) { card.dataset.metric = metric; card.classList.toggle("is-target", st.target > 0 && st.value >= st.target); }
     const art = BODY_ART[state.view];
     $$(".well-protein .body-art").forEach((img) => { if (img.getAttribute("src") !== art) img.setAttribute("src", art); });
@@ -1857,7 +1856,7 @@
     }
     const setText = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
     setText("#proteinEyebrow", p.name + "’s plate");
-    setText("#proteinTitle", compactPlate ? p.name + "’s plate" : metric === "calories" ? "Calories" : st.label);
+    setText("#proteinTitle", metric === "calories" ? "Calories" : st.label);
     setText("#proteinValue", fmtInt(st.value));
     setText("#proteinGoalLabel", "/ " + fmtInt(st.target) + " " + st.unit);
     setText("#proteinPct", Math.round(raw * 100) + "%");

@@ -403,8 +403,8 @@ body[data-page=today] #homeStudio { margin-top:14px; }
   100% { transform:translateY(-3px); opacity:0; }
 }
 
-#wellness :is(.well-water,.well-protein) .care-detail { margin:2px 0 4px; }
-#wellness :is(.well-water,.well-protein) .care-detail > summary {
+:is(#wellness,#todayCareMirror) :is(.well-water,.well-protein) .care-detail { margin:2px 0 4px; }
+:is(#wellness,#todayCareMirror) :is(.well-water,.well-protein) .care-detail > summary {
   display:inline-flex; align-items:center; gap:6px;
   min-height:30px; padding:3px 8px 3px 11px;
   border:1px dashed color-mix(in srgb,var(--care-tone-ink) 36%,var(--line));
@@ -414,7 +414,7 @@ body[data-page=today] #homeStudio { margin-top:14px; }
   font-size:11.5px; font-weight:700; line-height:1;
   transition:background-color .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;
 }
-#wellness :is(.well-water,.well-protein) .care-detail > summary::after {
+:is(#wellness,#todayCareMirror) :is(.well-water,.well-protein) .care-detail > summary::after {
   content:"›";
   display:grid; place-items:center;
   width:17px; height:17px; margin-left:1px;
@@ -424,14 +424,14 @@ body[data-page=today] #homeStudio { margin-top:14px; }
   font-size:12px; font-weight:800; line-height:1;
   transition:transform .2s ease,background-color .2s ease;
 }
-#wellness :is(.well-water,.well-protein) .care-detail > summary:hover {
+:is(#wellness,#todayCareMirror) :is(.well-water,.well-protein) .care-detail > summary:hover {
   border-style:solid; border-color:var(--care-tone-ink);
   background:#fff;
   transform:translateY(-1px);
   box-shadow:0 4px 10px -6px color-mix(in srgb,var(--care-tone-ink) 55%,transparent);
 }
-#wellness :is(.well-water,.well-protein) .care-detail[open] > summary { border-style:solid; border-color:color-mix(in srgb,var(--care-tone-ink) 46%,var(--line)); background:#fff; }
-#wellness :is(.well-water,.well-protein) .care-detail[open] > summary::after { transform:rotate(90deg); background:var(--care-tone-soft); }
+:is(#wellness,#todayCareMirror) :is(.well-water,.well-protein) .care-detail[open] > summary { border-style:solid; border-color:color-mix(in srgb,var(--care-tone-ink) 46%,var(--line)); background:#fff; }
+:is(#wellness,#todayCareMirror) :is(.well-water,.well-protein) .care-detail[open] > summary::after { transform:rotate(90deg); background:var(--care-tone-soft); }
 :is(#wellness,#todayCareMirror) .well-protein .well-form { align-items:stretch; gap:6px; }
 :is(#wellness,#todayCareMirror) .well-protein .well-entry {
   height:36px; padding:0 9px 0 12px;
@@ -484,23 +484,13 @@ body[data-page=today] #homeStudio { margin-top:14px; }
   #wellness .well-water .care-detail > summary:hover { transform:none; }
 }
 
-/* Today's food card keeps the plate with its quick-add buttons and Undo; the full tracker stays on Everyday care. */
-#todayCareMirror[data-compact] .well-protein #proteinEyebrow,
-#todayCareMirror[data-compact] .well-protein .well-pct { display:none!important; }
-#todayCareMirror[data-compact] .well-protein .well-card-head { margin-bottom:0; }
-#todayCareMirror[data-compact] .well-protein .well-stage { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; gap:2px; padding:2px 0 4px; }
-#todayCareMirror[data-compact] .well-protein .body-wrap { flex:1; width:100%; min-height:0; display:grid; place-items:center; }
-#todayCareMirror[data-compact] .well-protein .care-plate-photo { width:min(100%,184px); max-width:184px; margin:0 auto; }
-#todayCareMirror[data-compact] .well-protein .vessel-readout {
-  display:flex!important; flex-direction:column; align-items:center; flex:none;
-  align-self:stretch; width:100%; min-width:0; margin:0; padding:0; gap:4px;
+/* Today's plate card uses the same side-by-side layout and quick controls as Everyday care, without Custom amount, entries or log. */
+#todayCareMirror[data-compact] .well-protein { padding:15px; }
+#todayCareMirror[data-compact] .well-protein .well-card-head { min-height:41px; margin-bottom:9px; }
+#todayCareMirror .well-protein .today-care-extra { display:none!important; }
+@media (min-width:646px) {
+  #todayCareMirror[data-compact] .well-protein .metric-tab .ico { display:block; }
 }
-#todayCareMirror[data-compact] .well-protein .vessel-readout > :not(#proteinQuick):not(#proteinUndo) { display:none!important; }
-#todayCareMirror[data-compact] .well-protein .vessel-readout #proteinQuick { display:flex; justify-content:center; flex-wrap:wrap; margin:0; gap:5px; }
-#todayCareMirror[data-compact] .well-protein .vessel-readout #proteinQuick .kcal-chip { min-height:36px; padding:3px 10px 3px 4px; gap:4px; border-radius:11px; }
-#todayCareMirror[data-compact] .well-protein .vessel-readout #proteinQuick .kcal-chip-art { width:25px; height:28px; }
-#todayCareMirror[data-compact] .well-protein .vessel-readout #proteinQuick .kcal-chip-text { font-size:11.5px; }
-#todayCareMirror[data-compact] .well-protein .vessel-readout #proteinUndo { margin-top:0; }
 
 /* Keep Today's Body Progress card to the scale; the reading prompt and page link stay on Body Progress. */
 #todayCareMirror #bpQuickInsight,
