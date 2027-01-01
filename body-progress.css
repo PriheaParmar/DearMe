@@ -48,6 +48,7 @@ html[data-theme="tany"] .bp-scale { background: linear-gradient(155deg,#263652,#
 .bp-card .bp-quick p { font-size: 12px; margin: 2px 0 0; line-height: 1.35; }
 .bp-card form input { flex: 1 1 120px; width: 0; }
 .bp-card .link-btn { align-self: start; margin-top: 6px; }
+.bp-card .bp-dashboard-log { display:none; }
 .bp-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
 .bp-stats > div, .bp-comparison > div { border: 1px solid var(--line, #e2d8e6); background: var(--accent-tint); padding: 10px; border-radius: 8px; min-width: 0; }
 .bp-stats small, .bp-comparison small { display: block; color: var(--ink-2); font-size: 12px; }

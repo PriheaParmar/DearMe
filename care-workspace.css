@@ -242,7 +242,8 @@ html[data-theme=tany] #wellness .bp-card .bp-scale { --care-scale-top:#465f7b; -
 .care-log-fields :is(.tag-btn,.well-log summary) { min-height:34px; }
 .care-log-fields #bpQuickForm:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) minmax(62px,.48fr); align-items:end; gap:8px; }
 .care-log-fields #bpQuickForm label { display:grid; gap:4px; font-size:12px; color:var(--ink-2); font-weight:700; }
-.care-log-fields #bpQuickUnit { padding:7px; border:1px solid var(--field-border); background:var(--field-bg); color:var(--ink); }
+.care-log-fields :is(#bpQuickInput,#bpQuickUnit) { width:100%; padding:7px 10px; border:1px solid var(--field-border); background:var(--field-bg); color:var(--ink); }
+.care-log-fields :is(#bpQuickInput,#bpQuickUnit):focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
 .care-log-fields #bpQuickForm button { grid-column:1/-1; }
 .care-log-fields #bpQuickStatus:empty { display:none; }
 .care-log-fields #periodForm :is(input,select) { width:100%; padding-inline:7px; }

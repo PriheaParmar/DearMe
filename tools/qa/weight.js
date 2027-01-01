@@ -15,11 +15,25 @@ async function check(browser, width) {
     const errors = [];
     page.on("pageerror",(error) => errors.push(error.message));
     await page.clock.setFixedTime(new Date(2027,0,20,10,40));
+    await page.addInitScript((name) => {
+      if (!localStorage.getItem(name)) localStorage.setItem(name, JSON.stringify({
+        schema:2, view:"poppy", profileSetup:{profile:"poppy"}, wellness:{poppy:{logs:{}}}
+      }));
+    },key);
     const node = (selector) => page.locator(selector);
     const text = (selector) => node(selector).textContent();
     const click = (selector) => node(selector).click();
     const fill = (selector,value) => node(selector).fill(value);
     const state = () => page.evaluate((name) => JSON.parse(localStorage.getItem(name)),key);
+    const openTestProfile = async (profile) => {
+      await page.evaluate(({name,profile}) => {
+        const saved = JSON.parse(localStorage.getItem(name));
+        saved.view = profile;
+        saved.profileSetup = {profile};
+        localStorage.setItem(name,JSON.stringify(saved));
+      },{name:key,profile});
+      await page.goto(entry+"?view="+profile+"#/body");
+    };
     const reading = async (phrase) => {
       await fill("#bpEntry",phrase);
       await click("#bpSave");
@@ -31,7 +45,7 @@ async function check(browser, width) {
       const logs = state.wellness.poppy.logs;
       logs.weight = [10,11,12,13,14,15,16,17,18].map((day) => ({id:"w"+day,kind:"weight",kg:60+day/10,date:"2027-01-"+day,at:"07:00"}));
       const date = (day) => "2027-01-"+day;
-      logs.sleep = logs.weight.map((_,i) => ({id:"sleep"+i,date:date(i+10),actual:390+i*10}));
+      logs.sleep = logs.weight.map((_,i) => ({id:"sleep"+i,date:date(i+10),bed:1380,wake:330+i*10,awake:0,actual:390+i*10}));
       logs.protein = logs.weight.map((_,i) => ({id:"protein"+i,date:date(i+10),amount:60+i}));
       logs.move = logs.weight.map((_,i) => ({id:"run"+i,date:date(i+10),km:2+i/10}));
       logs.water = logs.weight.map((_,i) => ({id:"water"+i,date:date(i+10),ml:400+i*50}));
@@ -39,12 +53,20 @@ async function check(browser, width) {
       localStorage.setItem(name,JSON.stringify(state));
     },key);
     await page.reload();
+    await page.goto(entry+"?view=poppy#/today");
+    await node("#bpDashboardLog").waitFor();
     assert.match(await text("#bpQuickValue"),/61.8 kg/);
+    await click("#bpDashboardLog");
+    assert.equal(await node("#todayCareLog").isVisible(),true);
+    assert.equal(await page.evaluate(() => document.activeElement.id),"bpQuickInput");
     await fill("#bpQuickInput","62.4 kg today at 9 am");
     await click("#bpQuickForm button");
-    assert.match(await text("#bpQuickStatus"),/saved/);
-    await click('.bp-card .link-btn[data-bp-action="open"]');
+    assert.equal(await node("#todayCareLog").isHidden(),true);
+    assert.match(page.url(),/#\/today$/);
+    assert.match(await text("#bpQuickValue"),/62.4 kg/);
+    await click('.bp-card [data-care-open="body"]');
     await page.waitForURL(/#\/body$/);
+    await node("#bpHistory li").first().waitFor();
     assert.match(await text("#bpValue"),/62.4 kg/);
     await click('[data-bp-days="7"]');
     assert.equal(await node("#bpTrend circle").count(),6);
@@ -147,12 +169,12 @@ async function check(browser, width) {
     assert.equal(await node("#bpContent").isHidden(),true);
     await page.reload();
     assert.equal(await node("#bpContent").isHidden(),true);
-    await page.goto(entry+"?view=tany#/body");
+    await openTestProfile("tany");
     assert.equal(await node("#bpPrivacy").isChecked(),false);
     assert.equal(await text("#bpValue"),"—");
     assert.equal(await node('#bpMetric option[value="cycle"]').evaluate((option) => option.hidden),true);
     assert.equal(await node("#bpPhotos figure").count(),0);
-    await page.goto(entry+"?view=poppy#/body");
+    await openTestProfile("poppy");
     await node("#bpPrivacy").uncheck();
     await node("#bpPhotos figure").nth(1).waitFor();
     await page.clock.setFixedTime(new Date(2027,0,28,11));

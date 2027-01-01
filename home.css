@@ -250,6 +250,7 @@ body[data-page=today] .hero.hero-compact { --pose-height:clamp(142px,14vw,198px)
 }
 #todayCareMirror .well-card summary:hover { border-color:var(--accent); }
 #todayCareMirror .bp-card .care-detail:has(> #bpQuickForm[hidden]) { display:none; }
+#todayCareMirror .bp-dashboard-log { display:inline-flex; align-self:flex-start; min-height:40px; margin-top:4px; }
 #todayCareMirror .well-protein .well-quick { align-content:flex-start; }
 #todayCareMirror .well-protein .care-detail { margin-bottom:0; }
 #todayCareMirror .well-protein .body-wrap { align-self:center; }

@@ -139,6 +139,7 @@ window.createLittleHome = function createLittleHome(api) {
   }
   careLog.addEventListener("close",() => { if (!careLog.open) restoreCareLog(); });
   careLog.addEventListener("cancel",(event) => { event.preventDefault(); closeCareLog(); });
+  careLog.addEventListener("weight-logged",() => { if (careLogPage === "today") closeCareLog(); });
   careLog.querySelector("[data-care-log-close]").addEventListener("click",closeCareLog);
   const logTitles = {water:"Log water",protein:"Log nutrition",sleep:"Sleep details",mood:"Mood details",weight:"Log weight",checkin:"Body & mind check-in"};
   function openCareLog(summary, trigger) {
@@ -151,7 +152,13 @@ window.createLittleHome = function createLittleHome(api) {
     const card = summary.closest("[data-well]");
     el("todayCareLogTitle").textContent = logTitles[card?.dataset.well] || summary.textContent;
     careLogFields.append(...Array.from(careLogSource.children).filter((child) => child !== summary));
-    if (card?.dataset.well === "weight") el("bpQuickUnit").value = el("bpQuickUnit").dataset.preferredUnit || "kg";
+    if (card?.dataset.well === "weight") {
+      el("bpQuickUnit").value = el("bpQuickUnit").dataset.preferredUnit || "kg";
+      if (careLogPage === "today") {
+        el("bpQuickInput").value = "";
+        el("bpQuickStatus").textContent = "";
+      }
+    }
     if (careLogPage === "care") {
       const save = card?.dataset.well === "mood" ? el("moodSave") : null;
       if (save) {
@@ -248,6 +255,16 @@ window.createLittleHome = function createLittleHome(api) {
     decorateCareCards();
   }
   document.addEventListener("click", (event) => {
+    const weight = event.target.closest("#todayCareMirror .bp-scale, #bpDashboardLog");
+    if (weight && !el("bpQuickForm").hidden) {
+      const summary = weight.closest(".bp-card").querySelector(".care-detail > summary");
+      if (summary) {
+        event.preventDefault();
+        event.stopPropagation();
+        openCareLog(summary, weight);
+        return;
+      }
+    }
     const movement = event.target.closest("#movementQuick");
     if (!movement?.closest("#wellness, #todayCareMirror")) return;
     event.preventDefault();

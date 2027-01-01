@@ -152,6 +152,7 @@ window.createBodyProgress = function createBodyProgress(api) {
         if (window.gsap) window.gsap.fromTo(display, { y:6, opacity:.5 }, { y:0, opacity:1, duration:.3, clearProps:"transform,opacity" });
         else display.animate([{transform:"translateY(6px)",opacity:.5},{transform:"none",opacity:1}],{duration:300,easing:"ease-out"});
       }
+      if (quick && saved) field.dispatchEvent(new Event("weight-logged", { bubbles:true }));
     } catch (error) { set(message, error.message); }
   }
 
@@ -403,7 +404,9 @@ window.createBodyProgress = function createBodyProgress(api) {
     set("bpGreeting",`${api.name()}’s private wellness journal`);
     el("bpContent").hidden = !!cfg.privacy;
     el("bpPrivate").hidden = !cfg.privacy;
-    el("bpQuickForm").hidden = !!cfg.privacy;
+    el("bpQuickForm").hidden = el("bpDashboardLog").hidden = !!cfg.privacy;
+    if (!cfg.privacy && card.closest("#todayCareMirror")) scale.setAttribute("aria-haspopup", "dialog");
+    else scale.removeAttribute("aria-haspopup");
     el("bpQuickUnit").dataset.preferredUnit = unit();
     if (cfg.privacy) {
       set("bpQuickValue","•••"); set("bpLastDate","Private"); set("bpQuickInsight","Privacy mode is on.");
@@ -656,10 +659,12 @@ window.createBodyProgress = function createBodyProgress(api) {
     api.navigate("body");
   }
   const card = document.querySelector(".bp-card");
+  const scale = card.querySelector(".bp-scale");
   card.addEventListener("click",(event) => {
     if (event.target.closest("[data-bp-action='open']")) { api.navigate("body"); return; }
-    if (!event.target.closest("button,input,form,a,summary,details")) routeQuick();
+    if (!card.closest("#todayCareMirror") && !event.target.closest("button,input,form,a,summary,details")) routeQuick();
   });
+  el("bpQuickForm").addEventListener("input",() => set("bpQuickStatus", ""));
   el("bpQuickForm").addEventListener("submit",(event) => { event.preventDefault(); if (!setting().privacy) saveWeight(true); });
   const forms = {
     bpWeightForm:() => saveWeight(false), bpMeasureForm:saveMeasurement, bpGoalForm:saveGoals, bpPhotoForm:savePhoto,
