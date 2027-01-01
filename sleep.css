@@ -131,30 +131,6 @@ html[data-theme="tany"] .sleep-clock { filter: drop-shadow(0 10px 16px rgba(32, 
   font-variant-numeric: tabular-nums;
 }
 .sleep-readout small { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
-.sleep-deficit {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  margin: 0;
-  font-size: 11.5px;
-  font-weight: 650;
-  line-height: 1.35;
-  color: var(--ink-2);
-  transition: color .25s var(--ease);
-}
-.sleep-deficit::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  flex: none;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: .7;
-}
-.sleep-deficit.is-short { color: var(--ink-2); }
-.sleep-deficit.is-met { color: var(--success); }
-
 .well-sleep .sleep-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 3px; }
 .sleep-time { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sleep-time > span,

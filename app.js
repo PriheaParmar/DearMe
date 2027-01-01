@@ -2202,15 +2202,6 @@
     if (sleepDirty || sleepEntryIssue) pctText = issue ? "—" : Math.round((actual / target) * 100) + "%";
     else pctText = logged > 0 ? Math.round((logged / target) * 100) + "%" : "0%";
     setText("#sleepPct", pctText);
-    const balanceMin = sleepDirty || sleepEntryIssue ? actual : (logged > 0 ? logged : actual);
-    let deficitText = "—";
-    if (!issue) {
-      const diff = target - balanceMin;
-      deficitText = diff > 0 ? fmtSleep(diff) + " below target" : diff === 0 ? "On target" : fmtSleep(-diff) + " above target";
-    }
-    setText("#sleepDeficit", deficitText);
-    const defEl = $("#sleepDeficit");
-    if (defEl) { defEl.classList.toggle("is-short", !issue && balanceMin < target); defEl.classList.toggle("is-met", !issue && balanceMin >= target); }
     let foot;
     if (logged <= 0) foot = "No sleep logged yet.";
     else { const left = target - logged; foot = left <= 0 ? "Target met." : fmtSleep(left) + " short of your " + (target / 60) + " h target."; }
