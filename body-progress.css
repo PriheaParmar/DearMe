@@ -32,15 +32,43 @@ body[data-page="body"] #main > [data-page]:not([data-page="body"]),
 .bp-header select { width: auto; }
 .bp-panel :focus-visible, .bp-card :focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
 .bp-scale {
+  --bp-scale-top: color-mix(in srgb, var(--accent) 64%, var(--accent-strong));
+  --bp-scale-base: color-mix(in srgb, var(--primary-bg) 84%, #100d16);
+  --bp-scale-edge: color-mix(in srgb, var(--accent-soft) 38%, var(--line-strong));
+  --bp-scale-readout: color-mix(in srgb, var(--primary-bg) 72%, #0d0b12);
+  --bp-scale-ink: color-mix(in srgb, var(--accent-soft) 44%, #fff);
+  --bp-scale-label: color-mix(in srgb, var(--accent-soft) 76%, #fff);
+  --bp-scale-tick: color-mix(in srgb, var(--accent-soft) 34%, transparent);
+  --bp-scale-glow: color-mix(in srgb, var(--accent) 42%, transparent);
   width: 100%; display: grid; align-content: center; justify-items: center; gap: 3px; min-height: 112px; padding: 10px 12px; cursor: pointer;
-  border: 1px solid #6b6275; border-radius: 17px; color: #f8f5f9;
-  background: radial-gradient(ellipse at 50% 10%, #514960, transparent 62%), linear-gradient(155deg,#282532,#3d3647 54%,#231f2c);
-  box-shadow: inset 0 1px 0 #ffffff55, inset 0 -4px 0 #120f1b88, 0 8px 20px #24153526;
+  border: 1px solid var(--bp-scale-edge); border-radius: 17px; color: var(--bp-scale-label);
+  background:
+    radial-gradient(ellipse at 50% 8%, color-mix(in srgb, var(--accent-soft) 32%, transparent), transparent 60%),
+    linear-gradient(155deg, var(--bp-scale-top), var(--bp-scale-base) 68%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent-soft) 62%, transparent), inset 0 -4px 0 #120d1c66, 0 8px 20px -8px var(--bp-scale-glow);
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-.bp-scale span { font-size: 10px; text-transform: uppercase; letter-spacing: .16em; color: #ede3f4; }
-.bp-scale strong { font: 600 clamp(20px, 3vw, 32px)/1.05 var(--font-time, monospace); padding: 7px 10px; border: 1px solid #ffffff32; border-radius: 6px; background: #12151c; color: #e1f3ed; text-shadow: 0 0 10px #adf9d780; white-space: nowrap; }
-.bp-scale small { font-size: 11px; color: #eee7f4; }
-html[data-theme="tany"] .bp-scale { background: linear-gradient(155deg,#263652,#172335); }
+.bp-scale:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--accent-soft) 58%, var(--line-strong));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent-soft) 76%, transparent), inset 0 -4px 0 #120d1c66, 0 12px 24px -10px var(--bp-scale-glow);
+  transform: translateY(-1px);
+}
+.bp-scale:active { transform: translateY(0) scale(.992); }
+.bp-scale span { font-size: 10px; text-transform: uppercase; letter-spacing: .16em; color: var(--bp-scale-label); }
+.bp-scale strong {
+  font: 600 clamp(20px, 3vw, 32px)/1.05 var(--font-time, monospace); padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent-soft) 26%, transparent); border-radius: 6px;
+  background: var(--bp-scale-readout); color: var(--bp-scale-ink);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent-soft) 76%, transparent); white-space: nowrap;
+  box-shadow: inset 0 2px 5px #0007, 0 0 0 1px color-mix(in srgb, var(--accent-soft) 12%, transparent);
+}
+.bp-scale small { font-size: 11px; color: color-mix(in srgb, var(--accent-soft) 68%, #fff); }
+@media (prefers-reduced-motion: reduce) {
+  .bp-scale { transition: none; }
+  .bp-scale:is(:hover, :focus-visible, :active) { transform: none; }
+}
+html.gentle-motion .bp-scale { transition: none; }
+html.gentle-motion .bp-scale:is(:hover, :focus-visible, :active) { transform: none; }
 .bp-main-scale { min-height: 142px; }
 .bp-main-scale strong { font-size: clamp(28px, 5vw, 43px); }
 .bp-quick, .bp-overview { display: grid; grid-template-columns: minmax(120px, .9fr) minmax(0,1.1fr); align-items: center; gap: 14px; }
@@ -109,3 +137,45 @@ html[data-theme="tany"] .bp-scale { background: linear-gradient(155deg,#263652,#
 .bp-card .well-icon-weight { background: var(--accent-tint); color: var(--accent-strong); }
 .bp-card[data-size="compact"] .bp-quick { grid-template-columns: minmax(0, 1fr); gap: 7px; }
 .bp-list #bpWeightForm { flex: 0 0 100%; background: var(--accent-tint); padding: 12px; border-radius: 8px; }
+
+/* Theme-matched Log weight actions. */
+.bp-card .bp-dashboard-log,
+#bpQuickForm .btn-primary {
+  border: 1px solid color-mix(in srgb, var(--accent-strong) 46%, var(--line));
+  border-radius: 11px;
+  background:
+    radial-gradient(120% 150% at 12% 0%, #ffffff2b 0%, transparent 52%),
+    linear-gradient(135deg, var(--accent-strong) 0%, var(--accent) 68%, color-mix(in srgb, var(--accent) 88%, var(--accent-soft)) 120%);
+  color: #fff;
+  box-shadow: 0 6px 15px -8px color-mix(in srgb, var(--accent-strong) 56%, transparent), inset 0 1px 0 #ffffff38;
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.bp-card .bp-dashboard-log {
+  gap: 7px;
+  padding: 0 16px 0 12px;
+  font-size: 12.5px;
+  font-weight: 720;
+  letter-spacing: 0;
+}
+#bpQuickForm .btn-primary { padding-inline: 16px; font-weight: 700; }
+.bp-card .bp-dashboard-log .ico {
+  width: 16px; height: 16px; padding: 3px; border-radius: 50%; box-sizing: content-box;
+  background: #ffffff21; box-shadow: inset 0 0 0 1px #ffffff2e;
+}
+.bp-card .bp-dashboard-log:hover,
+#bpQuickForm .btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06) saturate(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 9px 19px -9px color-mix(in srgb, var(--accent-strong) 64%, transparent), inset 0 1px 0 #ffffff42;
+}
+.bp-card .bp-dashboard-log:active,
+#bpQuickForm .btn-primary:active:not(:disabled) { transform: translateY(0) scale(.985); }
+@media (prefers-reduced-motion: reduce) {
+  .bp-card .bp-dashboard-log, #bpQuickForm .btn-primary { transition: none; }
+  .bp-card .bp-dashboard-log:is(:hover, :focus-visible, :active),
+  #bpQuickForm .btn-primary:is(:hover, :focus-visible, :active) { transform: none; }
+}
+html.gentle-motion .bp-card .bp-dashboard-log,
+html.gentle-motion #bpQuickForm .btn-primary { transition: none; }
+html.gentle-motion .bp-card .bp-dashboard-log:is(:hover, :focus-visible, :active),
+html.gentle-motion #bpQuickForm .btn-primary:is(:hover, :focus-visible, :active) { transform: none; }

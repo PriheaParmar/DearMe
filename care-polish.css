@@ -516,7 +516,7 @@ html.gentle-motion :is(#wellness,#todayCareMirror) .well-card.well-checkin .care
 html.gentle-motion .care-map-spot:is(:hover,:focus-visible,[aria-pressed=true])::before { transform:none; }
 html.gentle-motion .care-map-spot[aria-pressed=true]::before { transform:none; }
 :is(#wellness,#todayCareMirror) .bp-card .bp-quick { grid-template-columns:minmax(0,1fr); gap:5px; margin:0; }
-:is(#wellness,#todayCareMirror) .bp-card .bp-scale { max-width:410px; min-height:95px; background:linear-gradient(150deg,#3d3c4c,#181621 70%); }
+:is(#wellness,#todayCareMirror) .bp-card .bp-scale { max-width:410px; min-height:95px; }
 :is(#wellness,#todayCareMirror) .period-card { margin-top:13px; background-image:radial-gradient(ellipse at 60% 65%,#e3ead6bb,transparent 68%); }
 :is(#wellness,#todayCareMirror) .period-heading { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:0 0 6px; }
 :is(#wellness,#todayCareMirror) .period-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; max-width:600px; padding:3px 0; }
@@ -570,25 +570,14 @@ html.gentle-motion :is(#wellness,#todayCareMirror) * { transition:none!important
 #todayCareMirror .well-move .movement-scene { height:auto; }
 
 #todayCareMirror .bp-card .bp-scale {
-  --scale-top:#50485a;
-  --scale-base:#211c2a;
   min-height:clamp(164px,66cqw,224px);
   position:relative;
   grid-template-rows:auto auto 1fr auto;
   align-content:stretch;
   gap:6px;
   padding:14px 12px 12px;
-  background:linear-gradient(156deg,#ffffff18,transparent 48%),linear-gradient(155deg,var(--scale-top),var(--scale-base) 77%);
 }
-html[data-theme=tany] #todayCareMirror .bp-card .bp-scale {
-  --scale-top:#3b4d6a;
-  --scale-base:#172335;
-}
-#todayCareMirror .bp-scale strong {
-  min-width:min(100%,132px);
-  background:linear-gradient(160deg,#222e31,#12151c 63%);
-  box-shadow:inset 0 2px 5px #0007;
-}
+#todayCareMirror .bp-scale strong { min-width:min(100%,132px); }
 #todayCareMirror .bp-scale::after {
   content:"";
   grid-row:3;
@@ -596,8 +585,8 @@ html[data-theme=tany] #todayCareMirror .bp-card .bp-scale {
   min-height:34px;
   margin-block:3px;
   background:
-    repeating-linear-gradient(0deg,#ffffff1c 0 1px,#ffffff07 1px 4px) left / 42% 100% no-repeat,
-    repeating-linear-gradient(0deg,#ffffff1c 0 1px,#ffffff07 1px 4px) right / 42% 100% no-repeat;
+    repeating-linear-gradient(0deg,var(--bp-scale-tick) 0 1px,transparent 1px 4px) left / 42% 100% no-repeat,
+    repeating-linear-gradient(0deg,var(--bp-scale-tick) 0 1px,transparent 1px 4px) right / 42% 100% no-repeat;
   border-radius:7px;
   pointer-events:none;
 }
