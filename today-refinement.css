@@ -285,7 +285,7 @@ body[data-page=today] #homeStudio { margin-top:14px; }
 }
 
 /* Calories card controls: a tidy segmented switch, illustrated snack/meal picks and a soft custom-amount row. */
-#wellness .well-protein .metric-tabs {
+:is(#wellness,#todayCareMirror) .well-protein .metric-tabs {
   display:inline-flex; flex-wrap:wrap; align-self:flex-start; max-width:100%;
   gap:2px; margin:1px 0 1px; padding:3px;
   border:1px solid color-mix(in srgb,var(--well-protein-ink) 20%,var(--line));
@@ -293,26 +293,26 @@ body[data-page=today] #homeStudio { margin-top:14px; }
   background:color-mix(in srgb,var(--well-protein-1) 20%,#fff);
   box-shadow:inset 0 1px 2px #38233b0f, inset 0 -1px 0 #fff;
 }
-#wellness .well-protein .metric-tab {
+:is(#wellness,#todayCareMirror) .well-protein .metric-tab {
   display:inline-flex; align-items:center; gap:4px;
   padding:4px 11px 4px 9px; border:0; border-radius:999px; background:transparent;
   font-size:11px; font-weight:700; line-height:1;
   color:color-mix(in srgb,var(--well-protein-ink) 60%,var(--ink-2));
   transition:background-color .2s ease,color .2s ease,box-shadow .2s ease,transform .2s ease;
 }
-#wellness .well-protein .metric-tab .ico { width:12px; height:12px; opacity:.78; }
-#wellness .well-protein .metric-tab:hover { background:#ffffffa6; color:var(--ink); transform:translateY(-1px); }
-#wellness .well-protein .metric-tab:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
-#wellness .well-protein .metric-tab.is-on {
+:is(#wellness,#todayCareMirror) .well-protein .metric-tab .ico { width:12px; height:12px; opacity:.78; }
+:is(#wellness,#todayCareMirror) .well-protein .metric-tab:hover { background:#ffffffa6; color:var(--ink); transform:translateY(-1px); }
+:is(#wellness,#todayCareMirror) .well-protein .metric-tab:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
+:is(#wellness,#todayCareMirror) .well-protein .metric-tab.is-on {
   background:linear-gradient(180deg,#fff,#fffdfb);
   color:var(--accent-strong);
   transform:none;
   box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 62%,transparent), 0 2px 5px -1px color-mix(in srgb,var(--accent) 36%,transparent), inset 0 1px 0 #fff;
 }
-#wellness .well-protein .metric-tab.is-on .ico { opacity:1; }
+:is(#wellness,#todayCareMirror) .well-protein .metric-tab.is-on .ico { opacity:1; }
 
-#wellness .well-protein .well-quick { gap:6px; align-items:stretch; margin:4px 0 2px; }
-#wellness .well-protein .kcal-chip {
+:is(#wellness,#todayCareMirror) .well-protein .well-quick { gap:6px; align-items:stretch; margin:4px 0 2px; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip {
   position:relative; isolation:isolate;
   display:inline-flex; align-items:center; justify-content:flex-start; gap:5px;
   width:auto; height:auto; min-height:36px; padding:3px 11px 3px 5px;
@@ -326,60 +326,60 @@ body[data-page=today] #homeStudio { margin-top:14px; }
   cursor:pointer;
   transition:transform 200ms cubic-bezier(.2,.8,.3,1.25),border-color 180ms ease,box-shadow 200ms ease;
 }
-#wellness .well-protein .kcal-chip::before {
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip::before {
   content:"";
   position:absolute; inset:1px; z-index:-1; border-radius:10px;
   background:linear-gradient(105deg,transparent 34%,#ffffffc2 48%,transparent 62%);
   background-size:240% 100%; background-position:120% 0;
   opacity:0; pointer-events:none;
 }
-#wellness .well-protein .kcal-chip:hover {
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip:hover {
   transform:translateY(-2px) rotate(-.6deg);
   border-color:var(--well-protein-ink);
   box-shadow:inset 0 1px 0 #fff, 0 3px 6px #7a3f2a1f, 0 10px 16px -10px color-mix(in srgb,var(--well-protein-ink) 75%,transparent);
 }
-#wellness .well-protein .kcal-chip:active { transform:translateY(0) scale(.97); }
-#wellness .well-protein .kcal-chip:focus-visible { outline:2px solid var(--accent-strong); outline-offset:3px; }
-#wellness .well-protein .kcal-chip-art {
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip:active { transform:translateY(0) scale(.97); }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip:focus-visible { outline:2px solid var(--accent-strong); outline-offset:3px; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip-art {
   flex:none; display:grid; place-items:center;
   width:28px; height:31px;
   transition:transform 220ms cubic-bezier(.2,.8,.3,1.3);
 }
-#wellness .well-protein .kcal-chip-art svg { display:block; width:100%; height:100%; overflow:visible; }
-#wellness .well-protein .kcal-chip:hover .kcal-chip-art { transform:rotate(-5deg) translateY(-1px) scale(1.06); }
-#wellness .well-protein .kcal-chip--meal:hover .kcal-chip-art { transform:translateY(-2px) scale(1.06); }
-#wellness .well-protein .kcal-chip .kc-shadow { fill:var(--well-protein-ink); opacity:.16; }
-#wellness .well-protein .kcal-chip .kc-snack { fill:#f6cd90; stroke:#c88d55; stroke-width:.9; }
-#wellness .well-protein .kcal-chip .kc-snack-shine { fill:none; stroke:#fff; stroke-width:1.6; stroke-linecap:round; opacity:.7; }
-#wellness .well-protein .kcal-chip .kc-bit { fill:#8c5a3d; }
-#wellness .well-protein .kcal-chip .kc-crumb { fill:#d9a063; }
-#wellness .well-protein .kcal-chip .kc-dome { fill:color-mix(in srgb,var(--well-protein-1) 52%,#fff); stroke:var(--well-protein-2); stroke-width:.9; stroke-linejoin:round; }
-#wellness .well-protein .kcal-chip .kc-base,
-#wellness .well-protein .kcal-chip .kc-knob { fill:var(--well-protein-2); }
-#wellness .well-protein .kcal-chip .kc-shine { fill:none; stroke:#fff; stroke-width:1.5; stroke-linecap:round; opacity:.85; }
-#wellness .well-protein .kcal-chip .kc-steam { fill:none; stroke:var(--well-protein-ink); stroke-width:1.3; stroke-linecap:round; opacity:.5; }
-#wellness .well-protein .kcal-chip-text {
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip-art svg { display:block; width:100%; height:100%; overflow:visible; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip:hover .kcal-chip-art { transform:rotate(-5deg) translateY(-1px) scale(1.06); }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip--meal:hover .kcal-chip-art { transform:translateY(-2px) scale(1.06); }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-shadow { fill:var(--well-protein-ink); opacity:.16; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-snack { fill:#f6cd90; stroke:#c88d55; stroke-width:.9; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-snack-shine { fill:none; stroke:#fff; stroke-width:1.6; stroke-linecap:round; opacity:.7; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-bit { fill:#8c5a3d; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-crumb { fill:#d9a063; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-dome { fill:color-mix(in srgb,var(--well-protein-1) 52%,#fff); stroke:var(--well-protein-2); stroke-width:.9; stroke-linejoin:round; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-base,
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-knob { fill:var(--well-protein-2); }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-shine { fill:none; stroke:#fff; stroke-width:1.5; stroke-linecap:round; opacity:.85; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip .kc-steam { fill:none; stroke:var(--well-protein-ink); stroke-width:1.3; stroke-linecap:round; opacity:.5; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip-text {
   position:relative; z-index:1; display:block;
   color:color-mix(in srgb,var(--ink) 82%,var(--well-protein-ink));
   font-size:11.5px; font-weight:700; line-height:1.05; letter-spacing:.005em; white-space:nowrap;
 }
-#wellness .well-protein .kcal-chip-burst { position:absolute; left:7px; top:-3px; z-index:2; width:32px; height:32px; pointer-events:none; }
-#wellness .well-protein .kcal-chip-burst i { position:absolute; left:11px; top:11px; opacity:0; transform:scale(.4); }
-#wellness .well-protein .kcal-chip--snack .kcal-chip-burst i { width:4px; height:4px; border-radius:45%; background:linear-gradient(145deg,#f6cf95,#c98d55); }
-#wellness .well-protein .kcal-chip--snack .kcal-chip-burst i:nth-child(1) { --dx:-10px; --dy:-8px; }
-#wellness .well-protein .kcal-chip--snack .kcal-chip-burst i:nth-child(2) { --dx:6px; --dy:-11px; width:3px; height:3px; }
-#wellness .well-protein .kcal-chip--snack .kcal-chip-burst i:nth-child(3) { --dx:11px; --dy:-3px; width:3px; height:3px; }
-#wellness .well-protein .kcal-chip--meal .kcal-chip-burst i { width:7px; height:7px; border-radius:50%; background:radial-gradient(circle,#fff 0%,#ffffffb3 55%,transparent 72%); }
-#wellness .well-protein .kcal-chip--meal .kcal-chip-burst i:nth-child(1) { --dx:-4px; --dy:-14px; }
-#wellness .well-protein .kcal-chip--meal .kcal-chip-burst i:nth-child(2) { --dx:3px; --dy:-16px; width:6px; height:6px; }
-#wellness .well-protein .kcal-chip--meal .kcal-chip-burst i:nth-child(3) { --dx:9px; --dy:-11px; width:5px; height:5px; }
-#wellness .well-protein .kcal-chip.is-popping { animation:kcalChipTap 560ms cubic-bezier(.2,.75,.3,1.1); border-color:var(--well-protein-ink); }
-#wellness .well-protein .kcal-chip.is-popping::before { opacity:1; animation:kcalChipSheen 640ms ease-out; }
-#wellness .well-protein .kcal-chip.is-popping .kcal-chip-burst i { animation:kcalChipBurst 620ms ease-out both; }
-#wellness .well-protein .kcal-chip.is-popping .kcal-chip-burst i:nth-child(2) { animation-delay:45ms; }
-#wellness .well-protein .kcal-chip.is-popping .kcal-chip-burst i:nth-child(3) { animation-delay:90ms; }
-#wellness .well-protein .kcal-chip:is(:hover,.is-popping) .kc-steam { animation:kcalSteam 1.2s ease-in-out infinite; }
-#wellness .well-protein .kcal-chip:is(:hover,.is-popping) .kc-steam:nth-of-type(2) { animation-delay:.35s; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip-burst { position:absolute; left:7px; top:-3px; z-index:2; width:32px; height:32px; pointer-events:none; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip-burst i { position:absolute; left:11px; top:11px; opacity:0; transform:scale(.4); }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip--snack .kcal-chip-burst i { width:4px; height:4px; border-radius:45%; background:linear-gradient(145deg,#f6cf95,#c98d55); }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip--snack .kcal-chip-burst i:nth-child(1) { --dx:-10px; --dy:-8px; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip--snack .kcal-chip-burst i:nth-child(2) { --dx:6px; --dy:-11px; width:3px; height:3px; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip--snack .kcal-chip-burst i:nth-child(3) { --dx:11px; --dy:-3px; width:3px; height:3px; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip--meal .kcal-chip-burst i { width:7px; height:7px; border-radius:50%; background:radial-gradient(circle,#fff 0%,#ffffffb3 55%,transparent 72%); }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip--meal .kcal-chip-burst i:nth-child(1) { --dx:-4px; --dy:-14px; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip--meal .kcal-chip-burst i:nth-child(2) { --dx:3px; --dy:-16px; width:6px; height:6px; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip--meal .kcal-chip-burst i:nth-child(3) { --dx:9px; --dy:-11px; width:5px; height:5px; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip.is-popping { animation:kcalChipTap 560ms cubic-bezier(.2,.75,.3,1.1); border-color:var(--well-protein-ink); }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip.is-popping::before { opacity:1; animation:kcalChipSheen 640ms ease-out; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip.is-popping .kcal-chip-burst i { animation:kcalChipBurst 620ms ease-out both; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip.is-popping .kcal-chip-burst i:nth-child(2) { animation-delay:45ms; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip.is-popping .kcal-chip-burst i:nth-child(3) { animation-delay:90ms; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip:is(:hover,.is-popping) .kc-steam { animation:kcalSteam 1.2s ease-in-out infinite; }
+:is(#wellness,#todayCareMirror) .well-protein .kcal-chip:is(:hover,.is-popping) .kc-steam:nth-of-type(2) { animation-delay:.35s; }
 @keyframes kcalChipTap {
   0% { transform:translateY(0) rotate(0) scale(1); }
   22% { transform:translateY(-4px) rotate(-2deg) scale(1.04); }
@@ -432,13 +432,13 @@ body[data-page=today] #homeStudio { margin-top:14px; }
 }
 #wellness :is(.well-water,.well-protein) .care-detail[open] > summary { border-style:solid; border-color:color-mix(in srgb,var(--care-tone-ink) 46%,var(--line)); background:#fff; }
 #wellness :is(.well-water,.well-protein) .care-detail[open] > summary::after { transform:rotate(90deg); background:var(--care-tone-soft); }
-#wellness .well-protein .well-form { align-items:stretch; gap:6px; }
-#wellness .well-protein .well-entry {
+:is(#wellness,#todayCareMirror) .well-protein .well-form { align-items:stretch; gap:6px; }
+:is(#wellness,#todayCareMirror) .well-protein .well-entry {
   height:36px; padding:0 9px 0 12px;
   border-radius:10px; background:#fff;
   box-shadow:inset 0 1px 2px #38233b0d;
 }
-#wellness .well-protein .well-form .btn {
+:is(#wellness,#todayCareMirror) .well-protein .well-form .btn {
   display:inline-flex; align-items:center; gap:4px;
   height:36px; padding:0 13px 0 10px;
   border:1px solid transparent; border-radius:10px;
@@ -447,56 +447,59 @@ body[data-page=today] #homeStudio { margin-top:14px; }
   box-shadow:0 6px 12px -7px color-mix(in srgb,var(--accent) 75%,transparent), inset 0 1px 0 #ffffff40;
   transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
 }
-#wellness .well-protein .well-form .btn .ico { width:13px; height:13px; }
-#wellness .well-protein .well-form .btn:hover {
+:is(#wellness,#todayCareMirror) .well-protein .well-form .btn .ico { width:13px; height:13px; }
+:is(#wellness,#todayCareMirror) .well-protein .well-form .btn:hover {
   transform:translateY(-1px); filter:brightness(1.06);
   box-shadow:0 8px 14px -7px color-mix(in srgb,var(--accent) 80%,transparent), inset 0 1px 0 #ffffff40;
 }
-#wellness .well-protein .well-form .btn:active { transform:translateY(0) scale(.97); }
-#wellness .well-protein .well-form .btn:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
+:is(#wellness,#todayCareMirror) .well-protein .well-form .btn:active { transform:translateY(0) scale(.97); }
+:is(#wellness,#todayCareMirror) .well-protein .well-form .btn:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
 
 /* Narrow cards keep the segmented switch on one line; the tiny tab icons step aside. */
 @container (max-width:332px) {
-  #wellness .well-protein .metric-tabs { gap:1px; }
-  #wellness .well-protein .metric-tab { padding:4px 10px; }
-  #wellness .well-protein .metric-tab .ico { display:none; }
+  :is(#wellness,#todayCareMirror) .well-protein .metric-tabs { gap:1px; }
+  :is(#wellness,#todayCareMirror) .well-protein .metric-tab { padding:4px 10px; }
+  :is(#wellness,#todayCareMirror) .well-protein .metric-tab .ico { display:none; }
 }
 @media (max-width:760px) {
-  #wellness .well-protein .kcal-chip { min-height:40px; padding:4px 12px 4px 6px; }
-  #wellness .well-protein .kcal-chip-art { width:30px; height:33px; }
-  #wellness .well-protein .kcal-chip-text { font-size:12px; }
-  #wellness .well-protein .metric-tab { padding:5px 10px; font-size:11.5px; }
+  :is(#wellness,#todayCareMirror) .well-protein .kcal-chip { min-height:40px; padding:4px 12px 4px 6px; }
+  :is(#wellness,#todayCareMirror) .well-protein .kcal-chip-art { width:30px; height:33px; }
+  :is(#wellness,#todayCareMirror) .well-protein .kcal-chip-text { font-size:12px; }
+  :is(#wellness,#todayCareMirror) .well-protein .metric-tab { padding:5px 10px; font-size:11.5px; }
 }
 @media (max-width:360px) {
-  #wellness .well-protein .kcal-chip { padding:4px 9px 4px 5px; gap:4px; }
-  #wellness .well-protein .kcal-chip-art { width:27px; height:31px; }
-  #wellness .well-protein .kcal-chip-text { font-size:11px; }
+  :is(#wellness,#todayCareMirror) .well-protein .kcal-chip { padding:4px 9px 4px 5px; gap:4px; }
+  :is(#wellness,#todayCareMirror) .well-protein .kcal-chip-art { width:27px; height:31px; }
+  :is(#wellness,#todayCareMirror) .well-protein .kcal-chip-text { font-size:11px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  #wellness .well-protein :is(.kcal-chip,.kcal-chip::before,.kcal-chip-art,.kcal-chip-burst i,.kc-steam,.metric-tab,.metric-tab::after,.care-detail > summary,.care-detail > summary::after,.well-form .btn) { animation:none!important; transition:none!important; }
-  #wellness .well-protein .kcal-chip:hover,
-  #wellness .well-protein .kcal-chip:hover .kcal-chip-art,
-  #wellness .well-protein .metric-tab:hover,
-  #wellness .well-protein .care-detail > summary:hover,
-  #wellness .well-protein .well-form .btn:hover { transform:none; }
+  :is(#wellness,#todayCareMirror) .well-protein :is(.kcal-chip,.kcal-chip::before,.kcal-chip-art,.kcal-chip-burst i,.kc-steam,.metric-tab,.metric-tab::after,.care-detail > summary,.care-detail > summary::after,.well-form .btn) { animation:none!important; transition:none!important; }
+  :is(#wellness,#todayCareMirror) .well-protein .kcal-chip:hover,
+  :is(#wellness,#todayCareMirror) .well-protein .kcal-chip:hover .kcal-chip-art,
+  :is(#wellness,#todayCareMirror) .well-protein .metric-tab:hover,
+  :is(#wellness,#todayCareMirror) .well-protein .care-detail > summary:hover,
+  :is(#wellness,#todayCareMirror) .well-protein .well-form .btn:hover { transform:none; }
   #wellness .well-water .care-detail > summary,
   #wellness .well-water .care-detail > summary::after { transition:none!important; }
   #wellness .well-water .care-detail > summary:hover { transform:none; }
 }
 
-/* Today's food card is just the plate (plus Undo when a food log can be stepped back); the full tracker stays on Everyday care. */
+/* Today's food card keeps the plate with its quick-add buttons and Undo; the full tracker stays on Everyday care. */
 #todayCareMirror[data-compact] .well-protein #proteinEyebrow,
-#todayCareMirror[data-compact] .well-protein .well-pct,
-#todayCareMirror[data-compact] .well-protein .vessel-readout { display:none!important; }
+#todayCareMirror[data-compact] .well-protein .well-pct { display:none!important; }
 #todayCareMirror[data-compact] .well-protein .well-card-head { margin-bottom:0; }
 #todayCareMirror[data-compact] .well-protein .well-stage { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; gap:2px; padding:2px 0 4px; }
 #todayCareMirror[data-compact] .well-protein .body-wrap { flex:1; width:100%; min-height:0; display:grid; place-items:center; }
 #todayCareMirror[data-compact] .well-protein .care-plate-photo { width:min(100%,184px); max-width:184px; margin:0 auto; }
-#todayCareMirror[data-compact] .well-protein .vessel-readout > :not(#proteinUndo) { display:none!important; }
-#todayCareMirror[data-compact] .well-protein .vessel-readout:has(#proteinUndo:not([hidden])) {
-  display:flex!important; flex:none; align-self:center;
-  width:auto; min-width:0; margin:0; padding:0; gap:0;
+#todayCareMirror[data-compact] .well-protein .vessel-readout {
+  display:flex!important; flex-direction:column; align-items:center; flex:none;
+  align-self:stretch; width:100%; min-width:0; margin:0; padding:0; gap:4px;
 }
+#todayCareMirror[data-compact] .well-protein .vessel-readout > :not(#proteinQuick):not(#proteinUndo) { display:none!important; }
+#todayCareMirror[data-compact] .well-protein .vessel-readout #proteinQuick { display:flex; justify-content:center; flex-wrap:wrap; margin:0; gap:5px; }
+#todayCareMirror[data-compact] .well-protein .vessel-readout #proteinQuick .kcal-chip { min-height:36px; padding:3px 10px 3px 4px; gap:4px; border-radius:11px; }
+#todayCareMirror[data-compact] .well-protein .vessel-readout #proteinQuick .kcal-chip-art { width:25px; height:28px; }
+#todayCareMirror[data-compact] .well-protein .vessel-readout #proteinQuick .kcal-chip-text { font-size:11.5px; }
 #todayCareMirror[data-compact] .well-protein .vessel-readout #proteinUndo { margin-top:0; }
 
 /* Keep Today's Body Progress card to the scale; the reading prompt and page link stay on Body Progress. */
