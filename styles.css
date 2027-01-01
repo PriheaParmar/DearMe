@@ -3942,7 +3942,7 @@ html[data-theme=tany] .consistency-bar { --heat-chevron: url("data:image/svg+xml
 .consistency-scroll { grid-column: 2; grid-row: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 1px 2px 3px 1px; margin: -1px -2px -3px -1px; }
 .consistency-months { display: grid; grid-template-columns: repeat(var(--cols, 53), minmax(0, 1fr)); column-gap: var(--heat-gap); min-width: 0; margin-bottom: 5px; font-size: 10px; line-height: 1; color: var(--ink-3, var(--ink-2)); }
 .consistency-month { white-space: nowrap; overflow: visible; }
-.consistency-grid { --cols: 53; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(7, auto); gap: var(--heat-gap); width: 100%; min-width: 0; padding: 0; }
+.consistency-grid { --cols: 53; display: grid; grid-auto-flow: column; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(7, auto); gap: var(--heat-gap); width: 100%; min-width: 0; padding: 0; }
 .consistency-grid button, .consistency-future, .consistency-blank, .consistency-legend i { aspect-ratio: 1; border-radius: 3px; }
 .consistency-grid button { padding: 0; border: 0; cursor: pointer; transition: transform .14s ease, outline-color .14s; }
 .consistency-grid button:hover { outline: 2px solid var(--accent-strong); outline-offset: 1px; transform: scale(1.08); }
