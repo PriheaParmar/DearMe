@@ -188,7 +188,7 @@ html[data-theme="tany"] .sleep-clock { filter: drop-shadow(0 10px 16px rgba(32, 
 .sleep-time input:hover::-webkit-calendar-picker-indicator { opacity: .85; }
 .sleep-hint { margin: 0; font-size: 11px; line-height: 1.4; color: var(--ink-3); transition: color .2s; }
 .sleep-hint.is-error { color: var(--danger); }
-.sleep-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 1px; }
+.sleep-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 1px; }
 .sleep-saved {
   display: inline-flex;
   align-items: center;

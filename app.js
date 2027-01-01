@@ -2215,12 +2215,6 @@
     if (logged <= 0) foot = "No sleep logged yet.";
     else { const left = target - logged; foot = left <= 0 ? "Target met." : fmtSleep(left) + " short of your " + (target / 60) + " h target."; }
     setText("#sleepFoot", foot);
-    const hasLog = logged > 0 || w.logs.sleep.some((e) => e.date === planDateKey());
-    let savedText = "Autosaves", savedState = "idle";
-    if (issue) { savedText = "Not saved"; savedState = "error"; }
-    else if (sleepDirty) { savedText = "Saving…"; savedState = "pending"; }
-    else if (hasLog) { savedText = "Saved"; savedState = "saved"; }
-    setSleepStatus("#sleepSaved", savedText, savedState);
     renderNapPopover(w);
   }
   function setSleepHandle(which, mins, opts) {
