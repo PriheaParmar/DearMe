@@ -39,19 +39,22 @@ async function verify(browser, profile, width, reducedMotion) {
     const text = selector => find(selector).textContent();
     const color = selector => find(selector).evaluate(el => Number(el.style.getPropertyValue("--focus-color")));
     const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
-    const visibleStudent = (who, full = false) => find((full ? "#focusFullscreen" : "#focusGardenScene") + " .focus-" + who);
-    const other = profile === "poppy" ? "tany" : "poppy";
     const clock = "#focusGardenClock";
     const scene = "#focusGardenScene";
     const full = "#focusFullscreen";
+    const checkDesk = async (place, mode) => {
+      const image = find(place + " .focus-room");
+      assert.equal(await find(place + " [data-focus-world]").getAttribute("data-scene"), mode);
+      assert.equal(await image.getAttribute("src"), `public/art/focus-desk-${mode}.webp`);
+      await image.evaluate(image => image.decode());
+    };
     const wind = find(scene + " .focus-vine-near");
     const tick = async ms => { await page.clock.fastForward(ms); await page.clock.fastForward(500); };
     const recordedAudio = () => page.evaluate(() => window.focusAudioTest);
     const weather = place => find(place + " [data-focus-weather]");
     const sound = place => find(place + " [data-focus-sound]");
 
-    assert.equal(await visibleStudent(profile).isVisible(), true);
-    assert.equal(await visibleStudent(other).isVisible(), false);
+    await checkDesk(scene, profile);
     assert.equal(await color(scene), 0);
     assert.equal(await text(clock), "25:00");
     assert.equal(await wind.evaluate(el => getComputedStyle(el).animationName), reducedMotion === "reduce" ? "none" : "focus-breeze");
@@ -62,10 +65,18 @@ async function verify(browser, profile, width, reducedMotion) {
       reducedMotion === "reduce" ? "none" : "window-rain");
     assert.deepEqual(await recordedAudio(), []);
     await find("#focusGardenCompany").selectOption("together");
-    assert.equal(await visibleStudent("poppy").isVisible(), true);
-    assert.equal(await visibleStudent("tany").isVisible(), true);
+    await checkDesk(scene, "together");
     await find("#focusGardenMinutes").selectOption("15");
     await click("#focusOpenFull");
+    await checkDesk(full, "together");
+    const focusControls = find("#focusFullSetup select");
+    const fieldRects = await focusControls.evaluateAll(fields => fields.map(field => {
+      const {left,top,width} = field.getBoundingClientRect();
+      return {left,top,width};
+    }));
+    assert.equal(fieldRects.length, 3);
+    assert.ok(fieldRects.every((field,index) => field.left === fieldRects[0].left && field.width === fieldRects[0].width &&
+      (!index || field.top > fieldRects[index - 1].top)));
     assert.equal(await weather(full).inputValue(), "rain");
     await weather(full).selectOption("snow");
     assert.equal(await weather(controlPanel).inputValue(), "snow");
@@ -81,8 +92,7 @@ async function verify(browser, profile, width, reducedMotion) {
     assert.deepEqual((await recordedAudio()).map(item => item.action), ["start","stop","start"]);
     assert.equal(await find("#focusFullCompany").inputValue(), "together");
     assert.equal(await find("#focusFullMinutes").inputValue(), "15");
-    assert.equal(await visibleStudent("poppy", true).isVisible(), true);
-    assert.equal(await visibleStudent("tany", true).isVisible(), true);
+    await checkDesk(full, "together");
     await click('#focusFullSetup button[type="submit"]');
     assert.equal((await saved()).plannerFocus.company, "together");
     await tick(450000);
@@ -106,7 +116,7 @@ async function verify(browser, profile, width, reducedMotion) {
     assert.equal(await color(scene), paused);
     assert.equal(await weather(controlPanel).inputValue(), "rain");
     assert.equal(await sound(controlPanel).inputValue(), "off");
-    assert.equal(await visibleStudent(other).isVisible(), true);
+    await checkDesk(scene, "together");
     assert.equal(await text("#focusGardenPause"), "Resume");
     await find(scene + " img").evaluateAll(async images => {
       await Promise.all(images.map(image => image.decode()));
@@ -125,7 +135,7 @@ async function verify(browser, profile, width, reducedMotion) {
     await find("#focusGardenCompany").selectOption("solo");
     await click('#focusGardenSetup button[type="submit"]');
     assert.equal(await color(scene), 0);
-    assert.equal(await visibleStudent(other).isVisible(), false);
+    await checkDesk(scene, profile);
     assert.equal((await saved()).plannerFocus.company, "solo");
     await click("#focusGardenStop");
     await page.goto(entry + "#/planner");

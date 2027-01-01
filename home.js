@@ -484,9 +484,10 @@ window.createLittleHome = function createLittleHome(api) {
       clock = timeClock((Number(el("focusGardenMinutes")?.value) || 25) * 60000);
     }
     const cta = session ? (session.running ? "Focusing" : "Paused") : "Start focus";
+    const studyScene = session?.company === "together" ? "together" : profile();
     // The dashboard banner always shows the study in full colour; the focus space is where it gains colour as you focus.
     markup("homeTrackers", `<button type="button" class="today-focus-card" data-home-action="focus-full" aria-label="Open focus session fullscreen">
-      <img class="today-focus-bg" src="public/art/focus-session.png" alt="" draggable="false">
+      <img class="today-focus-bg" src="public/art/focus-desk-${studyScene}.webp" alt="" draggable="false">
       <span class="today-focus-body">
         <strong class="today-focus-title">Focus session</strong>
         <span class="today-focus-clock">${clock}</span>

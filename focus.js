@@ -15,6 +15,11 @@ window.createFocusGarden = function createFocusGarden(api) {
   const company = el("focusGardenCompany");
   const fullCompany = el("focusFullCompany");
   const defaultTarget = 25 * 60 * 1000;
+  const deskImages = {
+    poppy: "public/art/focus-desk-poppy.webp",
+    tany: "public/art/focus-desk-tany.webp",
+    together: "public/art/focus-desk-together.webp"
+  };
   let lastPlans = "", lastHistory = "", lastFullPlans = "", lastFullHistory = "";
   let returnFocus = null;
 
@@ -23,14 +28,13 @@ window.createFocusGarden = function createFocusGarden(api) {
     return `<i style="--x:${x}%;--still-y:${(index * 37 + 8) % 95}%;--travel:${24 + index % 6 * 11}px;--delay:${-(index * 1.17 % 8)}s;--speed:${1 + (index % 7) * .2}"></i>`;
   }).join("");
   for (const world of document.querySelectorAll("[data-focus-world]")) {
+    world.dataset.scene = api.profile();
     world.innerHTML = `<div class="focus-art">
-      <img class="focus-room" src="public/art/focus-room.webp" alt="" loading="lazy" draggable="false">
+      <img class="focus-room" src="${deskImages[world.dataset.scene]}" alt="" loading="lazy" draggable="false">
       <div class="focus-window-weather">${driftingWeather}</div>
       <div class="focus-room-glow"></div>
       <img class="focus-vine focus-vine-near" src="public/art/focus-vine.webp" alt="" loading="lazy" draggable="false">
       <img class="focus-vine focus-vine-far" src="public/art/focus-vine.webp" alt="" loading="lazy" draggable="false">
-      <div class="focus-student focus-poppy"><img src="public/art/focus-perched-poppy.webp" alt="" loading="lazy" draggable="false"></div>
-      <div class="focus-student focus-tany"><img src="public/art/focus-perched-tany.webp" alt="" loading="lazy" draggable="false"></div>
       <div class="focus-air"><i></i><i></i><i></i><i></i></div>
     </div>`;
   }
@@ -63,16 +67,21 @@ window.createFocusGarden = function createFocusGarden(api) {
     const goal = active?.target ?? recent?.target;
     const target = Number.isFinite(goal) && goal > 0 ? goal : defaultTarget;
     const colour = Math.min(1, Math.max(0, elapsed / target));
-    const stageText = colour >= 1 ? "Full colour" : colour > 0 ? Math.min(99, Math.round(colour * 100)) + "% colour" : "Black & white";
+    const saturation = .76 + .24 * colour;
+    const stageText = colour >= 1 ? "Full colour" : colour > 0 ? Math.min(99, Math.round(saturation * 100)) + "% colour" : "Soft colour";
     const state = active ? (active.running ? "running" : "paused") : "idle";
     if (active && company.value !== active.company) company.value = fullCompany.value = active.company;
     const studyMode = active?.company || company.value;
+    const desk = studyMode === "together" ? "together" : profile;
     for (const surface of [scene, full]) {
       surface.style.setProperty("--focus-color", colour.toFixed(4));
+      surface.style.setProperty("--focus-saturation", saturation.toFixed(4));
       surface.dataset.state = state;
       const world = surface.querySelector("[data-focus-world]");
-      world.dataset.company = studyMode;
-      world.dataset.profile = profile;
+      if (world.dataset.scene !== desk) {
+        world.dataset.scene = desk;
+        world.querySelector(".focus-room").src = deskImages[desk];
+      }
     }
     el("focusGardenStage").textContent = stageText;
     el("focusFullStage").textContent = stageText;
