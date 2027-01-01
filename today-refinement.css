@@ -69,8 +69,13 @@ body[data-page=today] #homeStudio { margin-top:14px; }
 #todayCareMirror[data-compact] :is(#waterTilt,.body-wrap) { min-height:0; }
 #todayCareMirror[data-compact] .well-sleep .sleep-clock { width:min(100%,130px); }
 .sleep-hand-selectors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
-.sleep-hand-selectors .sleep-time-select { justify-content:center; padding-inline:4px; text-align:left; }
-.sleep-hand-selectors .sleep-time-select > .ico { width:13px; height:13px; }
+.sleep-hand-selectors .sleep-time-select { min-height:45px; padding:4px 5px 5px; column-gap:4px; row-gap:2px; }
+.sleep-hand-selectors .sleep-time-select > .ico { width:15px; height:15px; padding:2.5px; }
+.sleep-hand-selectors .sleep-time-label { font-size:8px; letter-spacing:.08em; }
+.sleep-hand-selectors .sleep-time-select strong { font-size:11.5px; }
+@media (max-width:350px) {
+  .sleep-hand-selectors { grid-template-columns:minmax(0,1fr); }
+}
 .sleep-exact-times { font-size:11px; color:var(--ink-soft); }
 .sleep-exact-times summary { cursor:pointer; }
 @media (min-width:1260px) {

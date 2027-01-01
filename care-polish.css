@@ -103,24 +103,92 @@ html[data-theme=tany] .sleep-clock {
 }
 :is(#wellness,#todayCareMirror) .sleep-inputs input { padding-inline:8px; }
 .sleep-time-select {
-  display:flex;
+  --sleep-chip-ink:var(--accent-strong);
+  --sleep-chip-soft:var(--accent-soft);
+  --sleep-chip-tint:var(--accent-tint);
+  --sleep-chip-border:color-mix(in srgb,var(--accent) 28%,var(--line));
+  --sleep-chip-glow:color-mix(in srgb,var(--accent) 38%,transparent);
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  grid-template-areas:"icon label" "time time";
   align-items:center;
-  gap:8px;
-  min-height:44px;
-  padding:5px 9px;
-  border:1px solid var(--field-border);
-  border-radius:7px;
-  background:var(--field-bg);
+  column-gap:5px;
+  row-gap:3px;
+  min-width:0;
+  min-height:46px;
+  padding:5px 8px 6px;
+  border:1px solid var(--sleep-chip-border);
+  border-radius:12px;
+  background:
+    radial-gradient(130% 145% at 0% 0%,color-mix(in srgb,var(--sleep-chip-soft) 80%,#fff) 0%,transparent 60%),
+    linear-gradient(155deg,#fff 0%,color-mix(in srgb,var(--sleep-chip-tint) 68%,var(--field-bg)) 100%);
+  box-shadow:inset 0 1px 0 #fff,0 4px 10px -9px var(--sleep-chip-glow);
   color:var(--ink-2);
   text-align:left;
   cursor:pointer;
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
 }
-.sleep-time-select > .ico { flex:none; width:16px; height:16px; color:var(--accent-strong); }
-.sleep-time-select[data-sleep-select=wake] > .ico { color:var(--well-water-ink); }
-.sleep-time-select > span { display:grid; font-size:11px; }
-.sleep-time-select strong { color:var(--ink); font:650 12px var(--font-time); white-space:nowrap; }
-.sleep-time-select:is(:hover,[aria-pressed=true]) { border-color:var(--accent); }
-.sleep-time-select[aria-pressed=true] { background:var(--accent-tint); }
+.sleep-time-select[data-sleep-select=wake] {
+  --sleep-chip-ink:var(--well-water-ink);
+  --sleep-chip-soft:var(--well-water-3);
+  --sleep-chip-tint:color-mix(in srgb,var(--well-water-3) 60%,#fff);
+  --sleep-chip-border:color-mix(in srgb,var(--well-water-ink) 28%,var(--line));
+  --sleep-chip-glow:color-mix(in srgb,var(--well-water-ink) 34%,transparent);
+}
+.sleep-time-select > .ico {
+  grid-area:icon;
+  box-sizing:border-box;
+  width:17px;
+  height:17px;
+  padding:3px;
+  border:1px solid color-mix(in srgb,var(--sleep-chip-ink) 16%,transparent);
+  border-radius:50%;
+  background:color-mix(in srgb,var(--sleep-chip-soft) 82%,#fff);
+  color:var(--sleep-chip-ink);
+  box-shadow:inset 0 1px 0 #ffffffb8,0 2px 5px -4px var(--sleep-chip-glow);
+}
+.sleep-time-select[data-sleep-select=wake] > .ico {
+  background:radial-gradient(circle at 50% 42%,#fff 0%,color-mix(in srgb,var(--well-water-3) 86%,#fff) 78%);
+  color:var(--well-water-ink);
+}
+.sleep-time-copy { display:contents; }
+.sleep-time-label {
+  grid-area:label;
+  font-size:8.5px;
+  font-weight:750;
+  line-height:1;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:color-mix(in srgb,var(--sleep-chip-ink) 76%,var(--ink-2));
+}
+.sleep-time-select strong {
+  grid-area:time;
+  color:var(--ink);
+  font:700 12.5px/1.05 var(--font-time);
+  letter-spacing:-.015em;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.sleep-time-select:is(:hover,[aria-pressed=true]) {
+  border-color:var(--sleep-chip-ink);
+  box-shadow:inset 0 1px 0 #fff,0 6px 12px -9px var(--sleep-chip-glow);
+  transform:translateY(-1px);
+}
+.sleep-time-select[aria-pressed=true] {
+  background:
+    radial-gradient(140% 160% at 0% 0%,color-mix(in srgb,var(--sleep-chip-soft) 100%,#fff) 0%,transparent 62%),
+    linear-gradient(155deg,#fff 0%,color-mix(in srgb,var(--sleep-chip-soft) 58%,#fff) 100%);
+}
+.sleep-time-select:active { transform:translateY(0) scale(.985); }
+.sleep-time-select:focus-visible { outline:2px solid var(--sleep-chip-ink); outline-offset:2px; }
+@media (prefers-reduced-motion:reduce) {
+  .sleep-time-select { transition:none; }
+  .sleep-time-select:is(:hover,[aria-pressed=true]),.sleep-time-select:active { transform:none; }
+}
+html.gentle-motion .sleep-time-select { transition:none; }
+html.gentle-motion .sleep-time-select:is(:hover,[aria-pressed=true]),html.gentle-motion .sleep-time-select:active { transform:none; }
 :is(#wellness,#todayCareMirror) .sleep-field { min-width:0; }
 :is(#wellness,#todayCareMirror) .sleep-field input { min-width:0; width:100%; }
 :is(#wellness,#todayCareMirror) .sleep-more { padding-block:3px; }
