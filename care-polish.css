@@ -312,8 +312,8 @@ html[data-theme=tany] #todayCareMirror .bp-card .bp-scale {
 #todayCareMirror .well-weight[data-size=expanded]:not([hidden]) + .well-move[data-size=normal] .movement-scene {
   position:relative;
   width:100%;
-  aspect-ratio:2.65;
-  max-height:270px;
+  aspect-ratio:var(--movement-aspect,2.65);
+  max-height:var(--movement-max-height,270px);
 }
 #todayCareMirror .well-weight[data-size=expanded]:not([hidden]) + .well-move[data-size=normal] .movement-scene svg {
   position:absolute;

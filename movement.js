@@ -44,7 +44,20 @@ window.createMovement = function createMovement(api) {
     $("movementClearTimer").disabled = !seconds && !settings.timer?.started;
   }
 
+  function gardenMarkup() {
+    // Points follow the photographed trail at half the source image's resolution.
+    const route = "M174 338C236 299 336 280 461 266C510 263 540 250 565 236C603 210 642 211 675 219C701 225 720 237 752 240C803 243 895 226 876 209C856 194 764 191 738 179C697 161 769 149 820 146C872 143 948 140 951 127C955 116 892 109 889 103C886 96 921 92 944 91";
+    return `<svg class="movement-garden" viewBox="0 0 1086 362" aria-hidden="true">
+      <image width="1086" height="362" href="public/art/movement-lavender-garden.webp"/>
+      <rect class="movement-photo-light" width="1086" height="362"/>
+      <path class="movement-route" d="${route}" fill="none"/>
+      <ellipse class="movement-flag movement-garden-goal" cx="944" cy="91" rx="12" ry="3.5"/>
+      <g class="movement-walker"><ellipse rx="17" ry="4.5" fill="#32263e" opacity=".32"/><image width="79" height="100" x="-39.5" y="-98"/></g>
+    </svg>`;
+  }
+
   function sceneMarkup(index, env) {
+    if (env === "Lavender Garden") return gardenMarkup();
     const [far, mid, ground, flower] = environments[env];
     const ridges = {
       Mountains: "M0 164L94 60l42 44 95-84 100 98 83-56 106 105v58H0Z",
@@ -58,8 +71,7 @@ window.createMovement = function createMovement(api) {
       "Autumn Woodland": '<path class="movement-butterfly" d="M100 177l13 4-6 6zm64 8 8-1-1 6zm242-1 12-5-3 8z" fill="#efaa59"/>'
     }[env] || "";
     const trees = [[28,158,.8],[111,147,.68],[415,143,.88],[487,178,1.05]];
-    const photo = env === "Lavender Garden";
-    const path = photo ? "M35 199C116 187 146 205 230 194S376 171 480 177" : "M35 196C96 201 106 162 175 173S248 206 310 177 403 151 480 158";
+    const path = "M35 196C96 201 106 162 175 173S248 206 310 177 403 151 480 158";
     return `<svg viewBox="0 0 520 225" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <defs>
         <linearGradient id="movementSky${index}" x2="0" y2="1"><stop class="movement-sky-top"/><stop offset="1" class="movement-sky-bottom"/></linearGradient>
@@ -75,7 +87,6 @@ window.createMovement = function createMovement(api) {
       <path d="M0 141Q75 114 168 149T315 133Q422 102 520 149V225H0Z" fill="${mid}"/>
       ${details}
       <path d="M0 179Q112 145 227 169T397 162Q482 153 520 180V225H0Z" fill="url(#movementGround${index})"/>
-      ${photo ? '<image class="movement-photo" width="520" height="225" preserveAspectRatio="xMidYMax slice" href="public/art/care-lavender-trail.webp"/><rect class="movement-photo-light" width="520" height="225"/>' : ''}
       <path class="movement-route" d="${path}" fill="none" stroke="#463b47" stroke-opacity=".32" stroke-width="14" stroke-linecap="round"/>
       <path class="movement-route-surface" d="${path}" fill="none" stroke="url(#movementGravel${index})" stroke-width="11" stroke-linecap="round"/>
       <path class="movement-route-grain" d="${path}" fill="none" stroke="#f4ecdb" stroke-width="2" stroke-opacity=".49" stroke-dasharray="1 5 2 7 1 4" stroke-linecap="round"/>
@@ -83,12 +94,13 @@ window.createMovement = function createMovement(api) {
       ${Array.from({length:14},(_,i) => `<g transform="translate(${16+i*37} ${207+i%3*5})"><g class="movement-flower" style="--flower-delay:${-i*.22}s"><path d="M0 0v-8" stroke="#466259"/><circle cy="-8" r="3" fill="${flower}"/><circle cy="-8" r="1" fill="#fff2b2"/></g></g>`).join("")}
       </g>
       <g class="movement-butterfly" transform="translate(225 128)"><path fill="${flower}" d="M0 2c-12-10-14 0 0 3 14-3 12-13 0-3Z"/></g>
-      <g class="movement-flag" transform="translate(480 ${photo ? 177 : 158})"><path d="M0 0v-27" stroke="#392d48" stroke-width="2"/><path d="M1-27l21 6-21 6Z" fill="${flower}"/></g>
+      <g class="movement-flag" transform="translate(480 158)"><path d="M0 0v-27" stroke="#392d48" stroke-width="2"/><path d="M1-27l21 6-21 6Z" fill="${flower}"/></g>
       <g class="movement-walker"><ellipse rx="11" ry="3.5" fill="#32263e" opacity=".32"/><image width="49" height="63" x="-24.5" y="-61"/></g>
     </svg>`;
   }
 
   function renderScenes(env, progress) {
+    const garden = env === "Lavender Garden";
     sceneNodes.forEach((host, i) => {
       if (host.dataset.environment !== env) {
         host.innerHTML = sceneMarkup(i, env);
@@ -103,15 +115,17 @@ window.createMovement = function createMovement(api) {
       try { length = route.getTotalLength(); } catch { return; }
       const position = (ratio) => {
         const point = route.getPointAtLength(length * ratio);
-        return `translate(${point.x}px, ${point.y - 3}px)`;
+        const scale = garden ? ` scale(${1 - ratio * .67})` : "";
+        return `translate(${point.x}px, ${point.y - 3}px)${scale}`;
       };
       const previous = Number(host.dataset.progress ?? progress);
       walker.style.transform = position(progress);
       if (previous !== progress) {
         walker.getAnimations?.().forEach((effect) => effect.cancel());
         if (!api.reduced() && walker.animate) {
-          walker.animate(Array.from({length:17},(_,frame) => ({
-            transform: position(previous + (progress - previous) * frame / 16) + ` translateY(${frame % 2 ? -3 : 0}px)`
+          const steps = garden ? 36 : 16;
+          walker.animate(Array.from({length:steps + 1},(_,frame) => ({
+            transform: position(previous + (progress - previous) * frame / steps) + ` translateY(${frame % 2 ? -3 : 0}px)`
           })), { duration: 880, easing: "ease-out" });
         }
       }

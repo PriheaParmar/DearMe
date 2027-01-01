@@ -256,7 +256,7 @@ body[data-page=today] .hero.hero-compact { --pose-height:clamp(142px,14vw,198px)
 #todayCareMirror .well-protein .care-plate { margin-inline:auto; }
 #todayCareMirror .well-protein .body-ghost { filter:saturate(.78); opacity:.86; }
 #todayCareMirror .well-move .movement-open { display:grid; width:100%; }
-#todayCareMirror .well-move .movement-scene { max-height:193px; }
+#todayCareMirror .well-move .movement-scene { max-height:var(--movement-max-height,193px); }
 #todayCareMirror .well-move #movementQuick { margin-top:auto; }
 #todayCareMirror .well-move :is(.movement-scene,.movement-open) { min-width:0; }
 .movement-mini-title { display:flex; align-items:center; gap:8px; }

@@ -117,16 +117,8 @@ html[data-theme=tany] #wellness .well-sleep { background-image:radial-gradient(e
 #wellness .well-move { container-type:inline-size; }
 #wellness .movement-open { text-align:left; gap:7px; }
 #wellness .movement-open .movement-mini-title { margin-bottom:3px; }
-#wellness .movement-scene { width:100%; height:auto; aspect-ratio:520 / 225; }
+#wellness .movement-scene { width:100%; height:auto; aspect-ratio:var(--movement-aspect,520 / 225); }
 #wellness .movement-scene svg { width:100%; height:100%; }
-:is(#wellness,#todayCareMirror,#movementPage) .movement-photo { display:block; }
-:is(#wellness,#todayCareMirror,#movementPage) .movement-scene:has(.movement-photo) .movement-plants { display:none; }
-:is(#wellness,#todayCareMirror,#movementPage) .movement-scene:has(.movement-photo) .movement-route { stroke-width:9; stroke-opacity:.17; }
-:is(#wellness,#todayCareMirror,#movementPage) .movement-scene:has(.movement-photo) .movement-route-surface { stroke-width:6; stroke-opacity:.66; }
-:is(#wellness,#todayCareMirror,#movementPage) .movement-photo-light { display:block; opacity:.08; fill:#f3c0a1; transition:opacity .35s ease,fill .35s ease; }
-:is(#wellness,#todayCareMirror,#movementPage) [data-light=afternoon] .movement-photo-light { opacity:0; }
-:is(#wellness,#todayCareMirror,#movementPage) [data-light=evening] .movement-photo-light { opacity:.25; fill:#ba7d75; }
-:is(#wellness,#todayCareMirror,#movementPage) [data-light=night] .movement-photo-light { opacity:.67; fill:#202b53; }
 #wellness .movement-progress { color:var(--ink-2); }
 #wellness .movement-card #movementQuick { margin-top:auto; }
 #wellness .well-basics .basics-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-block:auto; align-content:center; }
@@ -191,7 +183,7 @@ html[data-theme=tany] #wellness .bp-card .bp-scale { --care-scale-top:#465f7b; -
   #wellness .wellness-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
   #wellness .care-grid-default .well-card[data-size=expanded] { grid-column:auto; }
   #wellness .care-grid-default .well-move { grid-column:span 2; }
-  #wellness .care-grid-default .well-move .movement-scene { aspect-ratio:2.85; }
+  #wellness .care-grid-default .well-move .movement-scene { aspect-ratio:var(--movement-aspect,2.85); }
   #wellness .period-card { grid-template-columns:auto minmax(0,1fr) auto; }
   #wellness .period-card .period-status { flex-basis:100%; margin:0 0 0 40px; }
 }

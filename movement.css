@@ -3,7 +3,12 @@
 #moveTitle { font: var(--display-weight) 23px/1.1 var(--display); }
 .movement-scene { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
 .movement-scene svg { display: block; width: 100%; height: auto; }
-.movement-photo,.movement-photo-light { display:none; }
+.movement-scene[data-environment="Lavender Garden"] { --movement-aspect:3 / 1; --movement-max-height:none; }
+.movement-photo-light { fill:#f5d2b0; opacity:.09; transition:opacity .35s ease,fill .35s ease; }
+.movement-scene:is([data-light="afternoon"],[data-light="evening"]) .movement-photo-light { opacity:0; }
+.movement-scene[data-light="night"] .movement-photo-light { fill:#252851; opacity:.38; }
+.movement-garden-goal { fill:#ffe0a1; opacity:0; }
+.movement-scene[data-progress="1"] .movement-garden-goal { opacity:.55; }
 .movement-progress { color: var(--ink-2); font: 500 13px var(--font-time); }
 .movement-scene { --sky-top: #9fb3cf; --sky-bottom: #f0d8bd; --sun-color: #fff0bf; }
 .movement-scene[data-light="morning"] { --sky-top: #b4b8e2; --sky-bottom: #ffe0c2; }
@@ -29,6 +34,7 @@ body[data-page="movement"] #main > [data-page]:not([data-page="movement"]) { dis
 .movement-page-head h1 { font: var(--display-weight) clamp(28px, 5vw, 48px)/1 var(--display); }
 .movement-page-head label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 #movementBigScene svg { height: clamp(165px, 34vw, 335px); }
+#movementBigScene .movement-garden { height:auto; aspect-ratio:3 / 1; }
 #movementPageProgress { margin: 8px 0 16px; }
 .movement-panels { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .movement-panel { min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); padding: 14px; }
@@ -61,5 +67,7 @@ body[data-page="movement"] #main > [data-page]:not([data-page="movement"]) { dis
 }
 @media (prefers-reduced-motion: reduce) {
   .movement-scene :is(.movement-tree,.movement-flower,.movement-butterfly) { animation: none; }
+  .movement-photo-light { transition:none; }
 }
 .gentle-motion .movement-scene :is(.movement-tree,.movement-flower,.movement-butterfly) { animation: none; }
+.gentle-motion .movement-photo-light { transition:none; }
