@@ -130,32 +130,106 @@ html[data-theme=tany] #wellness .well-sleep { background-image:radial-gradient(e
 #wellness .care-map-spot { width:44px; height:44px; }
 #wellness .care-map-actions button { min-height:35px; padding-inline:10px; }
 #wellness .care-map-actions button:hover { border-color:var(--accent); }
+/* Body Progress: a light digital-scale tile that sits calmly with the care cards. */
+:is(#wellness,#todayCareMirror) .bp-card .bp-scale {
+  --bp-scale-top:color-mix(in srgb,var(--accent-soft) 60%,#fff);
+  --bp-scale-base:color-mix(in srgb,var(--accent-soft) 34%,var(--surface));
+  --bp-scale-edge:color-mix(in srgb,var(--accent) 26%,var(--line));
+  --bp-scale-readout:color-mix(in srgb,#fff 88%,var(--accent-soft));
+  --bp-scale-ink:color-mix(in srgb,var(--ink) 86%,var(--accent-strong));
+  --bp-scale-label:color-mix(in srgb,var(--ink-2) 58%,var(--accent-strong));
+  --bp-scale-tick:color-mix(in srgb,var(--accent-strong) 44%,transparent);
+  --bp-scale-glow:color-mix(in srgb,var(--accent-strong) 24%,transparent);
+  border:1px solid var(--bp-scale-edge);
+  border-radius:16px;
+  background:
+    radial-gradient(120% 90% at 50% 0%,#ffffffb8 0%,transparent 64%),
+    linear-gradient(158deg,var(--bp-scale-top),var(--bp-scale-base) 84%);
+  box-shadow:inset 0 1px 0 #fff,0 6px 16px -12px color-mix(in srgb,var(--accent-strong) 60%,transparent);
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+:is(#wellness,#todayCareMirror) .bp-card .bp-scale:is(:hover,:focus-visible) {
+  border-color:color-mix(in srgb,var(--accent-strong) 44%,var(--line));
+  background:
+    radial-gradient(120% 90% at 50% 0%,#ffffffdc 0%,transparent 64%),
+    linear-gradient(158deg,color-mix(in srgb,var(--accent-soft) 68%,#fff),color-mix(in srgb,var(--accent-soft) 42%,var(--surface)) 84%);
+  box-shadow:inset 0 1px 0 #fff,0 10px 20px -14px color-mix(in srgb,var(--accent-strong) 62%,transparent);
+  transform:translateY(-1px);
+}
+:is(#wellness,#todayCareMirror) .bp-card .bp-scale:active { transform:translateY(0) scale(.995); }
+:is(#wellness,#todayCareMirror) .bp-card .bp-scale span {
+  font-size:9.5px;
+  font-weight:720;
+  letter-spacing:.18em;
+  color:var(--bp-scale-label);
+}
+:is(#wellness,#todayCareMirror) .bp-card .bp-scale strong {
+  padding:6px 13px;
+  border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));
+  border-radius:10px;
+  background:var(--bp-scale-readout);
+  color:var(--bp-scale-ink);
+  font:650 clamp(20px,7cqw,28px)/1.05 var(--font-time,monospace);
+  text-shadow:none;
+  box-shadow:inset 0 1px 0 #fff,0 2px 6px -4px color-mix(in srgb,var(--accent-strong) 38%,transparent);
+}
+:is(#wellness,#todayCareMirror) .bp-card .bp-scale small {
+  font-size:11px;
+  font-weight:600;
+  color:color-mix(in srgb,var(--ink-2) 74%,var(--accent-strong));
+}
 #wellness .bp-card .bp-scale {
   position:relative;
   isolation:isolate;
-  margin-inline:auto;
-  max-width:310px;
   width:100%;
-  min-height:154px;
-  padding:9px 12px;
-  gap:5px;
-  border-radius:19px;
+  max-width:none;
+  min-height:152px;
+  padding:12px 14px;
+  gap:4px;
 }
-#wellness .bp-scale strong { min-width:116px; font-size:clamp(20px,8cqw,29px); }
+#wellness .bp-card .bp-scale strong { min-width:112px; font-size:clamp(22px,8cqw,30px); }
 #wellness .bp-scale::after {
   content:"";
-  min-height:28px;
-  width:76%;
+  min-height:22px;
+  width:64%;
   grid-row:3;
   background:repeating-linear-gradient(0deg,var(--bp-scale-tick) 0 1px,transparent 1px 4px);
   mask:linear-gradient(90deg,#000 0 39%,transparent 39% 61%,#000 61%);
-  opacity:.55;
-  border-radius:9px;
+  opacity:.5;
+  border-radius:8px;
   pointer-events:none;
 }
 #wellness .bp-card .bp-quick { margin:0; }
-#wellness .bp-card #bpQuickInsight { margin:5px 0 0; font-size:12px; }
-#wellness .bp-card > .link-btn { align-self:start; }
+#wellness .bp-card #bpQuickInsight { margin:8px 0 0; font-size:12px; line-height:1.4; color:var(--ink-2); }
+#wellness .bp-care-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:2px 14px;
+  margin-top:auto;
+  padding-top:6px;
+  border-top:1px solid color-mix(in srgb,var(--accent) 12%,var(--line));
+}
+#wellness .bp-care-actions .care-detail { margin:0; flex:0 1 auto; min-width:0; }
+#wellness .bp-care-actions .care-detail[open] { flex:1 1 100%; }
+#wellness .bp-care-actions .care-detail > summary { min-height:34px; padding:5px 0; gap:5px; }
+#wellness .bp-care-actions .link-btn { margin-left:auto; align-self:center; min-height:34px; padding:5px 0; font-weight:720; white-space:nowrap; }
+#todayCareMirror .bp-card .bp-scale {
+  width:100%;
+  max-width:none;
+  min-height:clamp(152px,42cqw,168px);
+  padding:11px 12px;
+  gap:4px;
+  grid-template-rows:auto auto 1fr auto;
+}
+#todayCareMirror .bp-card .bp-scale strong { min-width:min(100%,124px); }
+#todayCareMirror .bp-card .bp-scale::after { min-height:22px; margin-block:2px; opacity:.5; }
+@media (prefers-reduced-motion:reduce) {
+  :is(#wellness,#todayCareMirror) .bp-card .bp-scale { transition:none; }
+  :is(#wellness,#todayCareMirror) .bp-card .bp-scale:is(:hover,:focus-visible,:active) { transform:none; }
+}
+html.gentle-motion :is(#wellness,#todayCareMirror) .bp-card .bp-scale { transition:none; }
+html.gentle-motion :is(#wellness,#todayCareMirror) .bp-card .bp-scale:is(:hover,:focus-visible,:active) { transform:none; }
 
 #wellness .period-card { display:grid; align-items:center; gap:5px 15px; }
 #wellness .period-card:not([hidden]) .period-heading { display:flex; min-width:0; gap:8px; }
