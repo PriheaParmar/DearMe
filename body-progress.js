@@ -404,7 +404,7 @@ window.createBodyProgress = function createBodyProgress(api) {
     set("bpGreeting",`${api.name()}’s private wellness journal`);
     el("bpContent").hidden = !!cfg.privacy;
     el("bpPrivate").hidden = !cfg.privacy;
-    el("bpQuickForm").hidden = el("bpDashboardLog").hidden = !!cfg.privacy;
+    el("bpQuickForm").hidden = !!cfg.privacy;
     if (!cfg.privacy && card.closest("#todayCareMirror")) scale.setAttribute("aria-haspopup", "dialog");
     else scale.removeAttribute("aria-haspopup");
     el("bpQuickUnit").dataset.preferredUnit = unit();
