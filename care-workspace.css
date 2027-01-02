@@ -366,3 +366,27 @@ html.gentle-motion .care-log-dialog[open] { animation:none; }
 }
 html.gentle-motion .nap-fun-btn,html.gentle-motion .nap-fun-btn::before,html.gentle-motion .nap-fun-ico { animation:none!important; transition:none!important; }
 html.gentle-motion .nap-fun-btn:hover,html.gentle-motion .nap-fun-btn:hover .nap-fun-ico { transform:none; }
+
+/* Care drag-to-rearrange: a fixed clone follows the pointer; source stays in place. */
+.care-drag-ghost {
+  position:fixed;
+  left:0;
+  top:0;
+  z-index:90;
+  margin:0;
+  pointer-events:none;
+  opacity:.97;
+  box-shadow:0 28px 60px -24px #1b142d66,0 6px 18px -8px #1b142d33;
+  border-color:var(--accent);
+  transform-origin:0 0;
+  transition:none;
+  will-change:transform;
+}
+.well-card.care-drag-source { opacity:.34; transition:opacity .12s ease; }
+html.care-dragging, html.care-dragging * { cursor:grabbing!important; user-select:none!important; }
+#wellness .well-card.care-drop-before { box-shadow:0 -4px 0 0 var(--accent),var(--care-shadow); }
+#wellness .well-card.care-drop-after { box-shadow:0 4px 0 0 var(--accent),var(--care-shadow); }
+@media (prefers-reduced-motion:reduce) {
+  .well-card.care-drag-source { transition:none; }
+}
+html.gentle-motion .well-card.care-drag-source { transition:none; }

@@ -3102,12 +3102,69 @@
   }
 
   /* ---------- drag to rearrange on the real dashboard ---------- */
+  function careOrderWith(cfg, sourceId, targetId, side) {
+    if (!targetId || targetId === sourceId) return null;
+    const order = cfg.order.filter((id) => id !== sourceId);
+    const ti = order.indexOf(targetId);
+    if (ti < 0) return null;
+    order.splice(ti + side, 0, sourceId);
+    return order;
+  }
+  function careDropMark(d, target, side) {
+    if (!d || (d.dropTarget === target && d.dropSide === side)) return;
+    if (d.dropTarget) d.dropTarget.classList.remove("care-drop-before", "care-drop-after");
+    d.dropTarget = target || null;
+    d.dropSide = side || 0;
+    if (d.dropTarget) d.dropTarget.classList.add(d.dropSide ? "care-drop-after" : "care-drop-before");
+  }
+  function careDropTarget(d, x, y) {
+    let target = null, side = 0, best = Infinity;
+    for (const c of $$(".well-card[data-well]", d.grid)) {
+      if (c === d.card || c.hidden) continue;
+      const r = c.getBoundingClientRect();
+      const nx = Math.max(r.left, Math.min(x, r.right));
+      const ny = Math.max(r.top, Math.min(y, r.bottom));
+      const dist = Math.hypot(x - nx, y - ny);
+      if (dist < best) {
+        best = dist;
+        target = c;
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const inRowBand = y >= r.top + r.height * .25 && y <= r.bottom - r.height * .25;
+        side = (inRowBand ? x > cx : y > cy) ? 1 : 0;
+      }
+    }
+    if (!target || best > 140) return null;
+    return { target, side };
+  }
+  function createCareGhost(card, rect, grid) {
+    const ghost = card.cloneNode(true);
+    ghost.classList.remove("is-lifting", "is-dragging", "care-drag-source", "care-drop-before", "care-drop-after");
+    ghost.classList.add("care-drag-ghost");
+    ["id", "data-well", "aria-labelledby"].forEach((name) => ghost.removeAttribute(name));
+    ghost.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+    ghost.querySelectorAll("[data-care-drag]").forEach((node) => node.removeAttribute("data-care-drag"));
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.setAttribute("inert", "");
+    ghost.style.boxSizing = "border-box";
+    ghost.style.width = rect.width + "px";
+    ghost.style.height = rect.height + "px";
+    ghost.style.left = "0";
+    ghost.style.top = "0";
+    ghost.style.transform = "translate3d(" + rect.left + "px," + rect.top + "px,0) scale(1.015)";
+    (grid.closest("#wellness, #todayCareMirror") || document.body).appendChild(ghost);
+    return ghost;
+  }
   function clearCareDrag() {
     const d = careDrag;
     if (!d) return;
     ["pointermove", "pointerup", "pointercancel"].forEach((ev) => d.grip.removeEventListener(ev, d.handlers[ev]));
+    if (d.handlers.keydown) document.removeEventListener("keydown", d.handlers.keydown, true);
+    try { d.grip.releasePointerCapture(d.pointerId); } catch (err) {}
+    if (d.ghost) d.ghost.remove();
+    careDropMark(d, null, 0);
+    d.card.classList.remove("is-lifting", "is-dragging", "care-drag-source");
     d.card.style.transform = "";
-    d.card.classList.remove("is-lifting", "is-dragging");
+    document.documentElement.classList.remove("care-dragging");
     careDrag = null;
   }
   function onCareGripDown(e) {
@@ -3117,18 +3174,25 @@
     const card = grip.closest(".well-card[data-well]");
     const grid = $("#wellnessGrid");
     if (!card || !grid || card.hidden) return;
-    const w = wellState();
-    const cfg = careCfg(w);
     e.preventDefault();
     clearCareDrag();
     const handlers = {};
-    careDrag = { id: card.dataset.well, card, grip, grid, startX: e.clientX, startY: e.clientY, initialOrder: cfg.order.slice(), moved: false, handlers };
+    careDrag = { id: card.dataset.well, card, grip, grid, startX: e.clientX, startY: e.clientY, pointerId: e.pointerId, moved: false, handlers, ghost: null, dropTarget: null, dropSide: 0 };
     card.classList.add("is-lifting");
     try { grip.setPointerCapture(e.pointerId); } catch (err) {}
     handlers.pointermove = onCareGripMove;
     handlers.pointerup = onCareGripEnd;
     handlers.pointercancel = onCareGripEnd;
-    Object.keys(handlers).forEach((ev) => grip.addEventListener(ev, handlers[ev]));
+    handlers.keydown = (ev) => {
+      if (ev.key !== "Escape" || !careDrag) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      onCareGripEnd({ type: "pointercancel" });
+    };
+    Object.keys(handlers).forEach((ev) => {
+      if (ev === "keydown") document.addEventListener(ev, handlers[ev], true);
+      else grip.addEventListener(ev, handlers[ev]);
+    });
   }
   function onCareGripMove(e) {
     const d = careDrag;
@@ -3138,56 +3202,48 @@
     if (!d.moved) {
       d.moved = true;
       d.startRect = d.card.getBoundingClientRect();
-      d.card.classList.add("is-dragging");
+      d.ghost = createCareGhost(d.card, d.startRect, d.grid);
+      d.card.classList.add("care-drag-source");
+      document.documentElement.classList.add("care-dragging");
     }
-    const w = wellState();
-    const cfg = careCfg(w);
-    // which visible sibling is under the pointer?
-    const cards = $$(".well-card[data-well]", d.grid).filter((c) => c !== d.card && !c.hidden);
-    let target = null, side = 0;
-    for (const c of cards) {
-      const r = c.getBoundingClientRect();
-      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-        target = c; side = (e.clientX - r.left) / r.width < 0.5 ? 0 : 1; break;
-      }
-    }
-    if (target) {
-      const order = cfg.order.filter((x) => x !== d.id);
-      const ti = order.indexOf(target.dataset.well);
-      if (ti >= 0) {
-        order.splice(ti + side, 0, d.id);
-        if (order.join(",") !== cfg.order.join(",")) {
-          cfg.order = order;
-          d.card.style.transform = "none";
-          applyCareLayout(w, true, d.card);
-          d.card.classList.add("is-dragging");
-          renderCarePreviewOnly();
-          saveCareSoon();
-        }
-      }
-    }
-    // keep the dragged card under the pointer, wherever its slot now is
-    const base = d.card.getBoundingClientRect();
-    const tx = d.startRect.left + dx - base.left, ty = d.startRect.top + dy - base.top;
-    d.card.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(1.015)";
+    e.preventDefault();
+    d.ghost.style.transform = "translate3d(" + (d.startRect.left + dx).toFixed(1) + "px," + (d.startRect.top + dy).toFixed(1) + "px,0) scale(1.015)";
+    const drop = careDropTarget(d, e.clientX, e.clientY);
+    careDropMark(d, drop?.target || null, drop?.side || 0);
   }
   function onCareGripEnd(e) {
     const d = careDrag;
     if (!d) return;
+    const cancelled = !e || e.type === "pointercancel";
+    const moved = d.moved, id = d.id, card = d.card;
+    const target = d.dropTarget, side = d.dropSide;
+    const ghostRect = d.ghost ? d.ghost.getBoundingClientRect() : null;
+    clearCareDrag();
+    if (!moved) return;
     const w = wellState();
     const cfg = careCfg(w);
-    const moved = d.moved, id = d.id, card = d.card;
-    if (!moved) { clearCareDrag(); return; }
-    if (e && e.type === "pointercancel") cfg.order = d.initialOrder;
-    clearCareDrag();
-    applyCareLayout(w, false);
-    persist();
-    if (moved && e && e.type !== "pointercancel") {
-      const visible = careVisibleIds(w);
-      const pos = visible.indexOf(id) + 1;
-      if (card.animate && !prefersReduced()) card.animate([{ transform: "scale(1.03)" }, { transform: "scale(.992)" }, { transform: "scale(1)" }], { duration: 340, easing: "cubic-bezier(.2,.9,.3,1.2)" });
-      toast("“" + careLabel(id, w) + "” moved to " + pos + " of " + visible.length + ".");
+    let changed = false;
+    if (!cancelled && target) {
+      const order = careOrderWith(cfg, id, target.dataset.well, side);
+      if (order && order.join(",") !== cfg.order.join(",")) {
+        cfg.order = order;
+        changed = true;
+      }
     }
+    if (!changed) return;
+    applyCareLayout(w, true, card);
+    persist();
+    if (ghostRect && card.animate && !prefersReduced()) {
+      const now = card.getBoundingClientRect();
+      const tx = ghostRect.left - now.left, ty = ghostRect.top - now.top;
+      card.animate([
+        { transform: "translate(" + tx + "px," + ty + "px) scale(1.015)" },
+        { transform: "translate(0,0) scale(1)" }
+      ], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+    const visible = careVisibleIds(w);
+    const pos = visible.indexOf(id) + 1;
+    toast("“" + careLabel(id, w) + "” moved to " + pos + " of " + visible.length + ".");
     if (!$("#careModal").hidden) renderCareModal();
   }
   function onCareGripKey(e) {
