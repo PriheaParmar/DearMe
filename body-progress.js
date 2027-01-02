@@ -415,7 +415,7 @@ window.createBodyProgress = function createBodyProgress(api) {
       clearPhotos();
       return;
     }
-    set("bpQuickValue",format(last?.kg)); set("bpValue",format(last?.kg));
+    set("bpQuickValue",last ? format(last.kg) : `--.- ${unit()}`); set("bpValue",format(last?.kg));
     set("bpLastDate",last ? dateLabel(last.date) : "No reading yet");
     set("bpQuickInsight",insight(list));
     drawTrend(list,7,true);

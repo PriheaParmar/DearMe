@@ -134,13 +134,11 @@ html[data-theme=tany] #wellness .well-sleep { background-image:radial-gradient(e
 #wellness .bp-card .bp-scale {
   position:relative;
   isolation:isolate;
-  align-self:stretch;
   margin-inline:auto;
   max-width:310px;
   width:100%;
-  height:100%;
   min-height:154px;
-  padding:11px 12px;
+  padding:9px 12px;
   gap:5px;
   border-radius:19px;
 }
@@ -158,8 +156,7 @@ html[data-theme=tany] #wellness .well-sleep { background-image:radial-gradient(e
 }
 #wellness .bp-card .bp-quick {
   flex:1;
-  grid-template-rows:minmax(0,1fr) auto;
-  align-items:stretch;
+  align-content:center;
   margin:0;
 }
 #wellness .bp-card #bpQuickInsight { margin:7px 0 0; font-size:12px; line-height:1.4; }
