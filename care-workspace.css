@@ -135,23 +135,26 @@ html[data-theme=tany] #wellness .well-sleep { background-image:radial-gradient(e
   position:relative;
   isolation:isolate;
   margin-inline:auto;
-  max-width:310px;
   width:100%;
-  min-height:154px;
-  padding:9px 12px;
-  gap:5px;
+  max-width:none;
+  min-height:clamp(164px,66cqw,224px);
+  padding:14px 12px 12px;
+  gap:6px;
   border-radius:19px;
+  grid-template-rows:auto auto 1fr auto;
+  align-content:stretch;
 }
-#wellness .bp-scale strong { min-width:116px; font-size:clamp(20px,8cqw,29px); }
+#wellness .bp-scale strong { min-width:min(100%,132px); font-size:clamp(20px,8cqw,29px); }
 #wellness .bp-scale::after {
   content:"";
-  min-height:28px;
-  width:76%;
   grid-row:3;
-  background:repeating-linear-gradient(0deg,var(--bp-scale-tick) 0 1px,transparent 1px 4px);
-  mask:linear-gradient(90deg,#000 0 39%,transparent 39% 61%,#000 61%);
-  opacity:.55;
-  border-radius:9px;
+  width:min(80%,190px);
+  min-height:34px;
+  margin-block:3px;
+  background:
+    repeating-linear-gradient(0deg,var(--bp-scale-tick) 0 1px,transparent 1px 4px) left / 42% 100% no-repeat,
+    repeating-linear-gradient(0deg,var(--bp-scale-tick) 0 1px,transparent 1px 4px) right / 42% 100% no-repeat;
+  border-radius:7px;
   pointer-events:none;
 }
 #wellness .bp-card .bp-quick {
@@ -159,7 +162,7 @@ html[data-theme=tany] #wellness .well-sleep { background-image:radial-gradient(e
   align-content:center;
   margin:0;
 }
-#wellness .bp-card #bpQuickInsight { margin:7px 0 0; font-size:12px; line-height:1.4; }
+#wellness .bp-card #bpQuickInsight { display:none; }
 #wellness .bp-care-actions {
   display:flex;
   flex-wrap:wrap;
